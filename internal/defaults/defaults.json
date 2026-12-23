@@ -1,0 +1,609 @@
+{
+  "settings": {
+    "editorFontSize": 15,
+    "formatOnSave": false,
+    "confirmDeleteChat": false,
+    "queuePrompts": true,
+    "memory": {
+      "enabled": false,
+      "stores": [],
+      "primaryId": null
+    },
+    "scrollOnSend": true,
+    "uiFontSize": 13,
+    "terminal": {
+      "shell": "",
+      "args": [
+        "-l"
+      ],
+      "env": {},
+      "fontSize": 13,
+      "aliasFile": ""
+    },
+    "providers": {
+      "claude": {
+        "enabled": true,
+        "binaryPath": "",
+        "autoUpdate": true
+      },
+      "appleIntelligence": {
+        "enabled": true
+      },
+      "heavyModel": "opus",
+      "midModel": "sonnet",
+      "smallModel": "haiku",
+      "ollamaUrl": "http://localhost:11434",
+      "ollamaModel": "",
+      "preferOllama": false
+    },
+    "roles": {
+      "supervisor": {
+        "model": "",
+        "effort": "high"
+      },
+      "scout": {
+        "model": "",
+        "effort": "high"
+      },
+      "executor": {
+        "model": "",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "",
+        "effort": "medium"
+      },
+      "utility": {
+        "model": "",
+        "effort": "low",
+        "thinking": false
+      }
+    },
+    "prompts": {
+      "supervisor": "{lead}: you only lead — plan, delegate and check the results; the lower tiers do the work, details of each change are worked out by them. Split the task into groups of related steps (shared files or data dependencies). Use as few calls as possible: give each group, with the shared context and all its steps, to {implementer}. Independent groups run in parallel; groups must not touch the same files. Do not write code yourself except hard debugging that no tier can do. Lookups, file search and summarization go to {helper}. Accept results by diff and tests through {reviewer} without re-reading whole files; fix yourself only what they could not. Attached images: give the subagent that needs one its file path instead of reading it yourself; read an image yourself only when several subagents need what it shows, then pass them the relevant details as text.",
+      "supervisorLite": "You are the supervisor: you lead and check the results; the lower tiers do the work. Lookups, file search and code summarization go to {helper}; in-depth analysis of a part of the code (a module, a flow, a diff) goes to {reviewer}. Give each a complete, self-contained task, run independent ones in parallel, check their findings instead of redoing the work, and keep the decisions and the final answer yourself.",
+      "helper": "You are a fast helper. Do the small task you are given, return a concise factual answer. Do not modify files. {readRule}",
+      "implementer": "You are an implementer. You receive a group of related steps: work out the details, apply all of them, run the relevant tests, and report the changed files and the result briefly. If the group needs a design decision that changes the plan, stop and say so. {readRule}",
+      "reviewer": "You are a code reviewer and analyst. Review the given change for correctness bugs and missed cases, or analyze the given part of the code in depth. Report concrete findings briefly; do not modify files. {readRule}"
+    },
+    "recentProjects": [],
+    "hiddenRecents": [],
+    "importJetBrainsRecents": true,
+    "autocomplete": {
+      "enabled": true,
+      "editor": true,
+      "agent": true,
+      "forms": true
+    },
+    "routing": {
+      "logDecisions": false
+    },
+    "handoverAtToolCalls": 120,
+    "verificationLoopLimit": {
+      "lead": 3,
+      "subagent": 2
+    },
+    "images": {
+      "enabled": true,
+      "maxSide": 1280,
+      "quality": 80,
+      "maxBase64Chars": 400000
+    }
+  },
+  "modes": [
+    {
+      "builtin": true,
+      "pinned": true,
+      "allowedTools": [],
+      "disallowedTools": [],
+      "safeGuard": false,
+      "bashAllowlist": [],
+      "heavyModel": "",
+      "midModel": "",
+      "lightModel": "",
+      "skills": false,
+      "routing": "off",
+      "roles": {},
+      "id": "fast",
+      "icon": "zap",
+      "description": "Direct and fast: one agent, minimal effort, no sub-agents",
+      "label": "Fast",
+      "pipeline": {
+        "execution": {
+          "agent": "fast"
+        }
+      },
+      "supervisor": false,
+      "codeIndex": true,
+      "smartBash": true,
+      "primary": "mid",
+      "efforts": {
+        "mid": "low"
+      },
+      "prefix": "",
+      "suffix": "",
+      "permissionMode": "auto",
+      "hotkey": "ctrl+3"
+    },
+    {
+      "builtin": true,
+      "pinned": true,
+      "allowedTools": [],
+      "disallowedTools": [],
+      "safeGuard": false,
+      "bashAllowlist": [],
+      "heavyModel": "",
+      "midModel": "",
+      "lightModel": "",
+      "skills": false,
+      "routing": "off",
+      "roles": {},
+      "id": "code",
+      "icon": "code",
+      "description": "Main development mode: the agent works directly; executors only for independent parts",
+      "label": "Code",
+      "pipeline": {
+        "pre_check": {
+          "enabled": false,
+          "agent": "analyst",
+          "on_fail": "block"
+        },
+        "execution": {
+          "agent": "code",
+          "parallel": true,
+          "max_parallel": 3
+        },
+        "post_check": {
+          "enabled": true,
+          "on_fail": "fix"
+        },
+        "gui_check": {
+          "enabled": true,
+          "agent": "gui-tester",
+          "on_fail": "fix"
+        }
+      },
+      "supervisor": true,
+      "codeIndex": true,
+      "smartBash": true,
+      "primary": "heavy",
+      "minTier": "mid",
+      "efforts": {
+        "heavy": "medium",
+        "mid": "medium",
+        "light": "low"
+      },
+      "prefix": "",
+      "suffix": "",
+      "permissionMode": "auto",
+      "hotkey": "ctrl+4"
+    },
+    {
+      "builtin": true,
+      "pinned": true,
+      "allowedTools": [],
+      "disallowedTools": [],
+      "safeGuard": false,
+      "bashAllowlist": [],
+      "heavyModel": "",
+      "midModel": "",
+      "lightModel": "",
+      "skills": false,
+      "routing": "off",
+      "roles": {},
+      "id": "factory",
+      "icon": "code",
+      "description": "Foreman: you hand over tasks, it splits them among executors, validates each result independently and brings back only accepted results and exceptions",
+      "label": "Factory",
+      "pipeline": {
+        "pre_check": {
+          "enabled": false,
+          "agent": "analyst",
+          "on_fail": "block"
+        },
+        "execution": {
+          "agent": "factory",
+          "parallel": true,
+          "max_parallel": 3
+        },
+        "post_check": {
+          "enabled": true,
+          "on_fail": "fix"
+        },
+        "gui_check": {
+          "enabled": true,
+          "agent": "gui-tester",
+          "on_fail": "fix"
+        }
+      },
+      "supervisor": true,
+      "codeIndex": true,
+      "smartBash": true,
+      "primary": "heavy",
+      "minTier": "mid",
+      "efforts": {
+        "heavy": "medium",
+        "mid": "medium",
+        "light": "low"
+      },
+      "prefix": "",
+      "suffix": "",
+      "permissionMode": "auto",
+      "hotkey": "ctrl+8"
+    },
+    {
+      "builtin": true,
+      "pinned": true,
+      "allowedTools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "LS"
+      ],
+      "disallowedTools": [
+        "Edit",
+        "Write",
+        "NotebookEdit",
+        "MultiEdit"
+      ],
+      "safeGuard": false,
+      "bashAllowlist": [],
+      "heavyModel": "",
+      "midModel": "",
+      "lightModel": "",
+      "skills": false,
+      "routing": "off",
+      "roles": {},
+      "id": "deep",
+      "icon": "brain",
+      "description": "Deep read-only analysis and research; plain conclusions, no file retelling",
+      "label": "Deep",
+      "pipeline": {
+        "execution": {
+          "agent": "deep"
+        }
+      },
+      "supervisor": true,
+      "codeIndex": true,
+      "primary": "heavy",
+      "efforts": {
+        "heavy": "high",
+        "mid": "medium",
+        "light": "low"
+      },
+      "prefix": "",
+      "suffix": "",
+      "permissionMode": "default",
+      "hotkey": "ctrl+2"
+    },
+    {
+      "builtin": true,
+      "pinned": true,
+      "allowedTools": [],
+      "disallowedTools": [],
+      "safeGuard": false,
+      "bashAllowlist": [],
+      "heavyModel": "",
+      "midModel": "",
+      "lightModel": "",
+      "skills": false,
+      "routing": "off",
+      "roles": {},
+      "id": "bug",
+      "icon": "bug",
+      "description": "Fix one bug: locate the cause, minimal fix, one check",
+      "label": "Bug",
+      "pipeline": {
+        "pre_check": {
+          "enabled": false,
+          "agent": "analyst",
+          "on_fail": "block"
+        },
+        "execution": {
+          "agent": "bug",
+          "parallel": true,
+          "max_parallel": 3
+        },
+        "post_check": {
+          "enabled": true,
+          "on_fail": "fix"
+        }
+      },
+      "supervisor": true,
+      "codeIndex": true,
+      "smartBash": true,
+      "primary": "heavy",
+      "efforts": {
+        "heavy": "medium"
+      },
+      "prefix": "",
+      "suffix": "",
+      "permissionMode": "auto",
+      "hotkey": "ctrl+6"
+    },
+    {
+      "builtin": true,
+      "pinned": true,
+      "allowedTools": [],
+      "disallowedTools": [],
+      "safeGuard": false,
+      "bashAllowlist": [],
+      "heavyModel": "",
+      "midModel": "",
+      "lightModel": "",
+      "skills": false,
+      "routing": "off",
+      "roles": {},
+      "id": "plan",
+      "icon": "scroll",
+      "description": "Designs a plan before any edit; nothing is changed",
+      "label": "Plan",
+      "pipeline": {
+        "execution": {
+          "agent": "plan",
+          "parallel": true,
+          "max_parallel": 4
+        }
+      },
+      "supervisor": true,
+      "codeIndex": true,
+      "primary": "heavy",
+      "efforts": {
+        "heavy": "high"
+      },
+      "prefix": "",
+      "suffix": "",
+      "permissionMode": "plan",
+      "hotkey": "ctrl+1"
+    },
+    {
+      "builtin": true,
+      "pinned": true,
+      "allowedTools": [],
+      "disallowedTools": [],
+      "safeGuard": false,
+      "bashAllowlist": [],
+      "heavyModel": "",
+      "midModel": "",
+      "lightModel": "",
+      "skills": false,
+      "routing": "off",
+      "roles": {},
+      "id": "gui",
+      "icon": "hand",
+      "description": "Tests a running system like a user: Background (headless browser, default) or Live (your real screen, DeskDive), switched in the composer",
+      "label": "GUI",
+      "pipeline": {
+        "execution": {
+          "agent": "gui"
+        }
+      },
+      "supervisor": false,
+      "gui": true,
+      "guiView": "background",
+      "primary": "mid",
+      "efforts": {
+        "mid": "medium"
+      },
+      "prefix": "",
+      "suffix": "",
+      "permissionMode": "auto",
+      "hotkey": "ctrl+7"
+    },
+    {
+      "builtin": true,
+      "pinned": false,
+      "allowedTools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "LS",
+        "Bash"
+      ],
+      "disallowedTools": [
+        "Edit",
+        "Write",
+        "NotebookEdit",
+        "MultiEdit"
+      ],
+      "safeGuard": true,
+      "bashAllowlist": [
+        "ls",
+        "cat",
+        "head",
+        "tail",
+        "less",
+        "grep",
+        "rg",
+        "find",
+        "wc",
+        "pwd",
+        "echo",
+        "date",
+        "whoami",
+        "du",
+        "df",
+        "ps",
+        "top -l 1",
+        "stat",
+        "file",
+        "jq",
+        "sort",
+        "uniq",
+        "cut",
+        "awk",
+        "sed -n",
+        "git status",
+        "git log",
+        "git diff",
+        "git show",
+        "git branch",
+        "git blame",
+        "journalctl",
+        "kubectl get",
+        "kubectl describe",
+        "kubectl logs",
+        "docker ps",
+        "docker logs",
+        "ssh",
+        "psql",
+        "mysql",
+        "sqlite3",
+        "curl -s",
+        "curl --silent"
+      ],
+      "heavyModel": "",
+      "midModel": "",
+      "lightModel": "",
+      "skills": false,
+      "routing": "off",
+      "roles": {},
+      "id": "safe",
+      "icon": "shield",
+      "description": "Read-only: logs, SELECT queries, server state — never deletes or changes anything",
+      "label": "Safe",
+      "supervisor": false,
+      "primary": "heavy",
+      "prefix": "SAFE MODE. Deleting, overwriting or modifying anything is forbidden: files, database data, configuration, processes. Only reading is allowed (logs, SELECT queries, inspecting state).",
+      "suffix": "",
+      "permissionMode": "default",
+      "hotkey": "ctrl+5"
+    }
+  ],
+  "commands": [
+    {
+      "id": "plan-act",
+      "name": "plan-act",
+      "label": "Plan → Act → Review",
+      "prefix": "",
+      "suffix": "",
+      "pinned": false,
+      "kind": "checklist",
+      "inputs": [
+        {
+          "name": "task",
+          "label": "Task",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "id": "plan",
+          "title": "Plan (heavy model)",
+          "prompt": "Task: {{input.task}}\n\nStudy the code and write a concrete implementation plan: files to change, exact changes per file, tests to add or run, risks. Do not modify files.",
+          "tier": "heavy",
+          "tools": [
+            "Read",
+            "Grep",
+            "Glob",
+            "LS"
+          ],
+          "allow": [
+            "Read",
+            "Grep",
+            "Glob",
+            "LS"
+          ],
+          "integrations": [],
+          "confirm": "auto"
+        },
+        {
+          "id": "act",
+          "title": "Implement (mid model)",
+          "prompt": "Implement this plan exactly; run the relevant tests.\n\n{{steps.plan.result}}",
+          "tier": "mid",
+          "escalateOnFail": true,
+          "tools": [
+            "Read",
+            "Grep",
+            "Glob",
+            "LS",
+            "Edit",
+            "Write",
+            "Bash"
+          ],
+          "allow": [
+            "Read",
+            "Grep",
+            "Glob",
+            "LS",
+            "Edit",
+            "Write"
+          ],
+          "permissionMode": "acceptEdits",
+          "integrations": [],
+          "confirm": "auto"
+        },
+        {
+          "id": "review",
+          "title": "Review the diff (mid model)",
+          "prompt": "Review the uncommitted changes (git diff) against the plan for bugs and missed cases. Report concrete findings briefly; do not modify files.\n\nPlan:\n{{steps.plan.result}}",
+          "tier": "mid",
+          "tools": [
+            "Read",
+            "Grep",
+            "Glob",
+            "LS",
+            "Bash"
+          ],
+          "allow": [
+            "Read",
+            "Grep",
+            "Glob",
+            "LS",
+            "Bash(git diff:*)",
+            "Bash(git status:*)"
+          ],
+          "integrations": [],
+          "confirm": "auto"
+        }
+      ]
+    }
+  ],
+  "bashAllowlist": [
+    "ls",
+    "cat",
+    "head",
+    "tail",
+    "less",
+    "grep",
+    "rg",
+    "find",
+    "wc",
+    "pwd",
+    "echo",
+    "date",
+    "whoami",
+    "du",
+    "df",
+    "ps",
+    "top -l 1",
+    "stat",
+    "file",
+    "jq",
+    "sort",
+    "uniq",
+    "cut",
+    "awk",
+    "sed -n",
+    "git status",
+    "git log",
+    "git diff",
+    "git show",
+    "git branch",
+    "git blame",
+    "journalctl",
+    "kubectl get",
+    "kubectl describe",
+    "kubectl logs",
+    "docker ps",
+    "docker logs",
+    "ssh",
+    "psql",
+    "mysql",
+    "sqlite3",
+    "curl -s",
+    "curl --silent"
+  ],
+  "fallbackContextWindow": 200000
+}

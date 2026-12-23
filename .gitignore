@@ -1,0 +1,25 @@
+node_modules/
+native/ai-helper/.build/
+.DS_Store
+*.log
+.self_ide/chats/
+bin/
+cmd/selfide/dist-web/
+dist-wails/
+.idea
+*.env
+*.tsbuildinfo
+
+# Personal IDE exports and local tool state (never published)
+settings.zip
+coverage.out
+.claude/
+bench/
+bench_run.go
+
+# local-only
+openspec/
+/selfide
+bench_run.go
+.self_ide/
+AGENTS.md
