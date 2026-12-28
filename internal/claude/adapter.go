@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"selfide/internal/imgctx"
 	"strings"
 	"sync"
@@ -85,9 +86,16 @@ func FindBinary(configured string) string {
 	}
 	home := store.Home()
 	dirs := append(filepath.SplitList(os.Getenv("PATH")), filepath.Join(home, ".claude/local"), filepath.Join(home, ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin")
+	names := []string{"claude"}
+	if runtime.GOOS == "windows" {
+		names = []string{"claude.exe", "claude.cmd", "claude"}
+		dirs = append(dirs, filepath.Join(os.Getenv("LOCALAPPDATA"), "Microsoft", "WinGet", "Links"), filepath.Join(os.Getenv("APPDATA"), "npm"))
+	}
 	for _, d := range dirs {
-		if p := filepath.Join(d, "claude"); d != "" && exists(p) {
-			return p
+		for _, n := range names {
+			if p := filepath.Join(d, n); d != "" && exists(p) {
+				return p
+			}
 		}
 	}
 	return ""
