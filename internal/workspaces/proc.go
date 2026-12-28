@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -14,25 +13,6 @@ import (
 // finished run takes their children (opencode's serve --stdio, shells, test runs) with them: a
 // child that outlives its parent would keep our pipes open and hold sockets and memory. WaitDelay
 // frees Wait when such a child still holds a pipe.
-
-// prepareCmd: own process group, kill the whole group on cancel, bounded wait for pipes.
-func prepareCmd(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error {
-		if cmd.Process == nil {
-			return nil
-		}
-		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-	}
-	cmd.WaitDelay = 2 * time.Second
-}
-
-// reapCmd: after the command ended, kill whatever it left in its group.
-func reapCmd(cmd *exec.Cmd) {
-	if cmd.Process != nil {
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-	}
-}
 
 // runPiped runs cmd with stdout and stderr copied to the given writers. Unlike cmd.Run it returns when
 // the process itself has ended: a child that inherited the pipes and keeps them open is killed (its

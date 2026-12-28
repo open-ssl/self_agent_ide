@@ -10,6 +10,17 @@ case "$(uname -m)" in
   *) echo "deskdive: unsupported arch $(uname -m)" >&2; exit 1 ;;
 esac
 DEST=bin/deskdive
+# Fork build with the unattended --auto mode (open-ssl/DeskDive, branch auto-mode):
+# `cargo build --release` there, then this script copies it over the pinned release.
+LOCAL="${DESKDIVE_LOCAL_BIN:-$HOME/Desktop/dev_archive/DeskDive/target/release/deskdive}"
+if [ -x "$LOCAL" ] && [ "${DESKDIVE_USE_RELEASE:-}" != 1 ]; then
+  mkdir -p bin
+  cp "$LOCAL" "$DEST"
+  chmod +x "$DEST"
+  rm -f bin/.deskdive-version
+  echo "deskdive: using local fork build $LOCAL" >&2
+  exit 0
+fi
 STAMP=bin/.deskdive-version
 if [ -x "$DEST" ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$VERSION-$TARGET" ]; then exit 0; fi
 ARCHIVE="deskdive-$TARGET.tar.gz"

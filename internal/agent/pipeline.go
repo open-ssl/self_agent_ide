@@ -15,6 +15,7 @@ import (
 
 	"selfide/internal/agentcfg"
 	"selfide/internal/claude"
+	"selfide/internal/codex"
 	"selfide/internal/gitx"
 	"selfide/internal/opencode"
 	"selfide/internal/workspaces"
@@ -61,6 +62,12 @@ func clipInput(s string, max int) string {
 
 // checkModel: the check agent's model, else the mode's light then mid tier (never the lead's).
 func checkModel(a agentcfg.Agent, md claude.Mode) string {
+	// A Codex-only setup (the lead is a Codex model and no tier names a Claude model): a check agent
+	// pinned to a Claude alias would fail for lack of Claude, so it runs on the lead's Codex model.
+	if b, lead := turnBackend(md, ""); b == backendCodex && codex.IsModel(lead) && a.Model != "" && !codex.IsModel(a.Model) && !opencode.IsModel(a.Model) &&
+		(md.LightModel == "" || codex.IsModel(md.LightModel)) && (md.MidModel == "" || codex.IsModel(md.MidModel)) {
+		return lead
+	}
 	for _, m := range []string{a.Model, md.LightModel, md.MidModel} {
 		if m != "" {
 			return m
@@ -122,7 +129,9 @@ func runStage(ctx context.Context, root, stage string, a agentcfg.Agent, md clau
 	var text string
 	var failed bool
 	id := strings.TrimPrefix(model, OpenCodePrefix)
-	if opencode.IsModel(model) || backendOf(id) == backendOpenCode {
+	if codex.IsModel(model) {
+		text, failed, _ = codex.RunLimited(ctx, root, model, prompt, true, timeout)
+	} else if opencode.IsModel(model) || backendOf(id) == backendOpenCode {
 		text, failed, _ = workspaces.RunOpenCodeLimited(ctx, root, id, prompt, true, timeout, stageProgress(ctx), workspaces.ReasoningFor(id, thinking, effort), a.MaxToolCalls)
 	} else {
 		tools, agentsJSON := a.Tools, ""
@@ -549,9 +558,8 @@ func blockMessage(r stageResult, ru bool) string {
 		"\n\n**What to do:** clarify the request or pick an option from the above and send it again. The original request is kept: an answer is enough, it will be taken into account."
 }
 
-
 // stageSubagents: the --agents JSON of a check agent that may hand work to sub-agents: the roles
-// named in its Subagents list, as configured (project/user overrides included), read-only. '' = none usable.
+// named in its Subagents list, as configured (project/user overrides included), read-only. ” = none usable.
 func stageSubagents(a agentcfg.Agent, md claude.Mode) string {
 	out := map[string]any{}
 	for _, id := range a.Subagents {

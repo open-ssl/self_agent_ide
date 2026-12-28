@@ -1,3 +1,5 @@
+//go:build darwin
+
 // Package macos: small native helpers (Trash, Finder) for macOS.
 package macos
 

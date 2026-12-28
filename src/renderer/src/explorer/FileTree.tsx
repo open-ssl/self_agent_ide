@@ -9,6 +9,7 @@ import { useApp, type Space } from '@/store/app'
 import { Button } from '@/components/ui/button'
 import { askConfirmWithCheckbox, askCopyMove, askNewFile, askText } from '@/components/PromptHost'
 import { bus } from '@/lib/bus'
+import { modKey } from '@/lib/platform'
 
 const STATUS_COLOR: Record<string, string> = { '!': 'text-[#A0A033]',  M: 'text-[#6897BB]', A: 'text-success', '?': 'text-[#D1675A]', D: 'text-muted-foreground line-through', R: 'text-[#6897BB]' }
 
@@ -443,7 +444,7 @@ export function FileTree({ space }: { space: Space }) {
 
   const onKey = (ev: React.KeyboardEvent) => {
     // ⌘C / ⌘X / ⌘V / ⌘Z: file clipboard and undo, like a standard IDE's Project view.
-    if (ev.metaKey && !ev.altKey && !ev.ctrlKey && !speed.typed) {
+    if (modKey(ev) && !ev.altKey && !speed.typed) {
       const k = ev.code
       if (!ev.shiftKey && (k === 'KeyC' || k === 'KeyX') && selected && selected !== space.root) {
         ev.preventDefault()
@@ -468,7 +469,7 @@ export function FileTree({ space }: { space: Space }) {
       }
     }
     // ⌘N: New… popup (file of any type, directory, package) in the selected folder.
-    if (ev.metaKey && !ev.shiftKey && !ev.altKey && !ev.ctrlKey && ev.code === 'KeyN') {
+    if (modKey(ev) && !ev.shiftKey && !ev.altKey && ev.code === 'KeyN') {
       ev.preventDefault()
       ev.stopPropagation()
       void create()

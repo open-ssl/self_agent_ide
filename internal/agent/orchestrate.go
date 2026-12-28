@@ -17,6 +17,7 @@ import (
 
 	"selfide/internal/agentcfg"
 	"selfide/internal/claude"
+	"selfide/internal/codex"
 	"selfide/internal/gitx"
 	"selfide/internal/opencode"
 	"selfide/internal/sysmap"
@@ -116,6 +117,9 @@ func orchFor(md claude.Mode, backend string) *orchestration {
 // thinking, not the tier's).
 func orchTierOf(md claude.Mode, b claude.ResolvedBinding) orchTier {
 	id := strings.TrimPrefix(b.Model, OpenCodePrefix)
+	if codex.IsModel(b.Model) {
+		return orchTier{Model: b.Model, Role: b.Role, Binding: b}
+	}
 	if !opencode.IsModel(b.Model) {
 		if backendOf(id) != backendOpenCode {
 			return orchTier{Model: id, Role: b.Role, Binding: b}
@@ -142,6 +146,8 @@ func (t orchTier) label() string {
 	switch {
 	case t.Model == "":
 		return ""
+	case codex.IsModel(t.Model):
+		return "codex · " + codex.ModelID(t.Model)
 	case t.OpenCode:
 		return "opencode · " + t.Model
 	}
@@ -376,9 +382,13 @@ func (o *orchestration) executor(root string, progress func(t supervisor.Task, s
 				defer w.remove()
 			}
 		}
+		// Scales with the files the task names: 180s + 60s per file, cap 600s; light tasks 120s.
 		timeout := 600 * time.Second
+		if len(t.Scope) > 0 {
+			timeout = time.Duration(min(600, 180+60*len(t.Scope))) * time.Second
+		}
 		if tier == binding.Light {
-			timeout = 240 * time.Second
+			timeout = 120 * time.Second
 		}
 		hard, maxReport := o.limits(role)
 		if hard > 0 { // the role's hard limit: a hung task never holds the round
@@ -389,11 +399,13 @@ func (o *orchestration) executor(root string, progress func(t supervisor.Task, s
 		}
 		st := o.stat(t.ID, tier, tt.label())
 		st.Role = role
+		st.scope = t.Scope
 		if !o.needsConnector(t) {
 			ctx = workspaces.WithoutWorkerMCP(ctx) // ~tools of every connector would be re-read by each step of this executor
 		}
-		runCtx, stop := context.WithCancel(ctx)
-		defer stop()
+		runCtx, stopFn := context.WithCancel(ctx)
+		defer func() { stopFn() }()
+		stop := func() { stopFn() }
 		// Edit tasks are stopped after execExploreLimit steps with no change (read-only ones may explore).
 		report := func(step workspaces.Step) {
 			stalled := st.add(step.Tool, step.Input, !ro)
@@ -413,6 +425,9 @@ func (o *orchestration) executor(root string, progress func(t supervisor.Task, s
 		}
 		// The caps are counted by the harness (workspaces.Run*Limited), not left to the prompt.
 		runOnce := func(p string) (string, bool, bool) {
+			if codex.IsModel(tt.Model) {
+				return codex.RunLimited(runCtx, runRoot, tt.Model, p, ro, timeout)
+			}
 			if tt.OpenCode {
 				return workspaces.RunOpenCodeLimited(runCtx, runRoot, tt.Model, p, ro, timeout, report, tt.Reasoning, maxCalls)
 			}
@@ -437,12 +452,36 @@ func (o *orchestration) executor(root string, progress func(t supervisor.Task, s
 		st.mu.Lock()
 		junk := st.Junk
 		st.mu.Unlock()
-		if junk && ctx.Err() == nil {
-			text = fmt.Sprintf("Stopped by the harness: the executor ran %d junk shell commands (git status/log/diff, listing ~/.self_ide, the whole test suite). Executors do not need them. Next plan: give this task the exact files and edits.", execJunkLimit)
-			failed = true
-		} else if stalled && ctx.Err() == nil {
-			text = fmt.Sprintf("Stopped by the harness: %d steps in a row without changing anything (%d steps in all). The task prompt does not name the exact files and edits. Next plan: give this task the exact file paths, the symbols to change and the concrete edits (or split it).", execExploreLimit, steps)
-			failed = true
+		// A stalled or junk-looping task with no edits is retried ONCE on a stronger tier, in this round.
+		if (junk || stalled) && edits == 0 && !ro && !t.Scout && ctx.Err() == nil && !tt.OpenCode && !codex.IsModel(tt.Model) && strings.Contains(strings.ToLower(tt.Model), "haiku") {
+			tt.Model = "sonnet"
+			st.mu.Lock()
+			st.Stalled, st.Junk, st.Trimmed, st.idle, st.junk, st.Steps, st.Model = false, false, false, 0, 0, 0, tt.label()
+			st.mu.Unlock()
+			stopFn()
+			var retryStop context.CancelFunc
+			runCtx, retryStop = context.WithCancel(ctx)
+			defer retryStop()
+			text, failed, partial = runOnce(prompt)
+			st.mu.Lock()
+			stalled, junk, edits, steps = st.Stalled, st.Junk, st.Edits, st.Steps
+			st.mu.Unlock()
+		}
+		if (junk || stalled) && ctx.Err() == nil {
+			if edits > 0 {
+				// The edits stand: the task is merged and accepted normally, with a note.
+				if failed {
+					text = "" // the killed run's error text is noise
+				}
+				text = strings.TrimSpace(fmt.Sprintf("Note: the harness stopped the executor after %d edit(s) (%d steps) because it stalled; its edits stand. Check the diff against the acceptance criteria.\n%s", edits, steps, text))
+				failed, partial = false, false
+			} else if junk {
+				text = fmt.Sprintf("Stopped by the harness: the executor ran %d junk shell commands (whole-suite runs, listing ~/.self_ide). Next plan: give this task the exact files and edits.", execJunkLimit)
+				failed = true
+			} else {
+				text = fmt.Sprintf("Stopped by the harness: %d steps in a row without changing anything (%d steps in all). The task prompt does not name the exact files and edits. Next plan: give this task the exact file paths, the symbols to change and the concrete edits (or split it).", st.idleLimit(), steps)
+				failed = true
+			}
 		}
 		if partial && ctx.Err() == nil && strings.TrimSpace(text) == "" {
 			text = fmt.Sprintf("Stopped by the harness at the %s time limit (%s) with no report.", role, timeout)
@@ -453,6 +492,12 @@ func (o *orchestration) executor(root string, progress func(t supervisor.Task, s
 			}
 		}
 		out := supervisor.Outcome{Text: clipReport(text, maxReport), Model: tt.label(), Partial: partial && !failed}
+		if failed && t.Scout {
+			// One dead scout must not fail the phase: the lead gets what it said and goes on.
+			out.Partial = true
+			out.Text = clipReport("[scout stopped, no findings] "+firstChars(text, 300), maxReport)
+			return out, nil
+		}
 		if failed {
 			return out, fmt.Errorf("%s", firstChars(text, 400))
 		}

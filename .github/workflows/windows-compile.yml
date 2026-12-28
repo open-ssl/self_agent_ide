@@ -1,0 +1,42 @@
+name: windows-compile
+on: [push, pull_request]
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Compile check (GOOS=windows)
+        run: |
+          mkdir -p cmd/selfide/dist-web && touch cmd/selfide/dist-web/.keep
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -tags production ./cmd/selfide
+  test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Placeholder for embedded UI
+        shell: bash
+        run: mkdir -p cmd/selfide/dist-web && touch cmd/selfide/dist-web/.keep
+      - name: Go tests
+        run: go test ./internal/ptyx/ ./internal/shell/ ./internal/store/ ./internal/workspaces/ ./internal/agent/ -count=1
+      - name: Build
+        run: go build -tags production ./cmd/selfide
+  test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Placeholder UI embed
+        shell: bash
+        run: mkdir -p cmd/selfide/dist-web && touch cmd/selfide/dist-web/index.html
+      - name: Go tests
+        run: go test ./internal/ptyx/ ./internal/shell/ ./internal/store/ ./internal/workspaces/ ./internal/agent/ -count=1
+      - name: Build
+        run: go build ./cmd/selfide

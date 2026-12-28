@@ -9,6 +9,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -44,6 +45,10 @@ var (
 // Detect: $SHELL → dscl login shell → /etc/shells (zsh, bash, fish first) → /bin/sh.
 func Detect() string {
 	detectOnce.Do(func() {
+		if runtime.GOOS == "windows" {
+			detected = windowsShell()
+			return
+		}
 		cands := []string{os.Getenv("SHELL")}
 		if u, err := user.Current(); err == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

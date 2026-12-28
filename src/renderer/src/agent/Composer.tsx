@@ -23,6 +23,8 @@ import { prettyKey } from '@shared/keymap'
 import { CONFIG_COMMANDS } from './SlashMenu'
 import { MemoryButton } from './MemoryButton'
 import { BriefBanner } from './BriefBanner'
+import { useDictationAvailable } from './dictationGate'
+import { basename } from '@/lib/paths'
 
 const MAX_INLINE_BYTES = 256 * 1024
 const extLang = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
@@ -112,6 +114,7 @@ export function Composer({ spaceId, chatId, running, mode, commands, getVars, on
   const isAuto = mode?.id === 'fast' // the one mode whose model can be picked here
   const histPos = useRef(-1)
   const ta = useRef<HTMLTextAreaElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const sendRef = useRef<(commandId?: string) => Promise<void>>(async () => {})
   // True while a queued message is open in edit mode in this chat's queue: Enter / ⌘⏎ must not
   // send the composer text (nor interrupt the agent) while the user is still editing it.
@@ -129,8 +132,13 @@ export function Composer({ spaceId, chatId, running, mode, commands, getVars, on
   useEffect(() => {
     const el = ta.current
     if (!el || height !== null) return
+    // Measuring with height:auto momentarily shrinks the composer, which would enlarge the chat
+    // scroll container and clamp its scrollTop (the view jumps). Hold the root's height meanwhile.
+    const root = rootRef.current
+    if (root) root.style.minHeight = `${root.offsetHeight}px`
     el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 320)}px`
+    el.style.height = `${Math.min(el.scrollHeight, 320, Math.round(window.innerHeight * 0.36))}px`
+    if (root) root.style.minHeight = ''
   }, [text, height])
 
   useEffect(() => {
@@ -168,7 +176,6 @@ export function Composer({ spaceId, chatId, running, mode, commands, getVars, on
     else if (text === '/') setText('')
     else setClosedFor(text)
   }
-  const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!menuOpen) return
     const onDown = (e: MouseEvent) => {
@@ -179,6 +186,7 @@ export function Composer({ spaceId, chatId, running, mode, commands, getVars, on
   }) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Dictated text goes where the caret is (with a space on either side when needed). */
+  const dictOk = useDictationAvailable()
   const dictCancel = useRef<(() => void) | null>(null)
   // Send during dictation: the send waits for the final transcript (dictIdle), then goes out with the full text.
   const dictFlush = useRef<(() => boolean) | null>(null)
@@ -233,7 +241,7 @@ export function Composer({ spaceId, chatId, running, mode, commands, getVars, on
   const addSelectionContext = () => {
     const c = ctx()
     if (!c.selection) return
-    const name = c.file?.split('/').pop() ?? ''
+    const name = c.file ? basename(c.file) : ''
     insertText(`\n\`\`\`${extLang(name)}${name ? ` title=${name}` : ''}\n${c.selection}\n\`\`\`\n`)
   }
 
@@ -361,7 +369,7 @@ export function Composer({ spaceId, chatId, running, mode, commands, getVars, on
     e.preventDefault()
     const startY = e.clientY
     const startH = ta.current?.offsetHeight ?? 80
-    const move = (ev: MouseEvent) => setHeight(Math.max(48, Math.min(window.innerHeight * 0.7, startH + (startY - ev.clientY))))
+    const move = (ev: MouseEvent) => setHeight(Math.max(48, Math.min(window.innerHeight * 0.36, startH + (startY - ev.clientY))))
     const up = () => {
       window.removeEventListener('mousemove', move)
       window.removeEventListener('mouseup', up)
@@ -381,7 +389,7 @@ export function Composer({ spaceId, chatId, running, mode, commands, getVars, on
   const renderBar = (inModal: boolean) => {
     // Narrow panel or buttons that did not fit: secondary buttons move into "⋯"; the send/stop
     // button is never hidden.
-    const narrow = !inModal && (barW < 560 || barW <= overflowAt)
+    const narrow = !inModal
     const tight = !inModal && barW < 420
     return (
       <>
@@ -413,18 +421,15 @@ export function Composer({ spaceId, chatId, running, mode, commands, getVars, on
             onEffort={isAuto ? (effort) => changeOverrides({ ...overrides, effort }) : undefined}
           />
           {mode?.gui && <GuiViewSwitch spaceId={spaceId} fallback={mode.guiView} />}
-          {(inModal || barW >= 430) && <CacheChip chat={rest.chat} />}
+          {(inModal || barW >= 700) && <CacheChip chat={rest.chat} />}
           {(inModal || barW >= 380) && <CompactChip chat={rest.chat} compact={!inModal && barW < 620} />}
           <div className="flex-1" />
-          {!tight && <AgentsChip count={rest.runningAgents ?? 0} onClick={() => rest.onOpenAgentMap?.()} compact={!inModal && barW < 560} />}
+          {!tight && (rest.runningAgents ?? 0) > 0 && <AgentsChip count={rest.runningAgents ?? 0} onClick={() => rest.onOpenAgentMap?.()} compact={!inModal && barW < 560} />}
           <MemoryButton spaceId={spaceId} />
           <RocketButton chat={rest.chat} />
           {isAuto ? <ModelChip mode={mode} overrides={overrides} onChange={changeOverrides} route={rest.chat?.route} /> : <ModeModelsChip mode={mode} />}
           {!narrow && (
             <>
-          <Button variant="ghost" size="icon" title={preview ? 'Hide final request' : 'Show final request'} onClick={() => setPreview(!preview)}>
-            {preview ? <EyeOff /> : <Eye />}
-          </Button>
           {inModal ? (
             <Button variant="ghost" size="icon" title="Collapse editor (Esc)" onClick={() => setExpanded(false)}>
               <Minimize2 />
@@ -440,7 +445,7 @@ export function Composer({ spaceId, chatId, running, mode, commands, getVars, on
         {narrow && (
           <MoreMenu
             items={[
-              { label: preview ? 'Hide final request' : 'Show final request', icon: preview ? <EyeOff /> : <Eye />, run: () => setPreview(!preview) },
+              { label: preview ? 'Hide sent request' : 'Show sent request', icon: preview ? <EyeOff /> : <Eye />, run: () => setPreview(!preview) },
               { label: 'Expand editor (⌘⇧E)', icon: <Maximize2 />, run: () => setExpanded(true) },
               ...(tight ? [{ label: `Agent map · ${rest.runningAgents ?? 0} running`, icon: <Network />, run: () => rest.onOpenAgentMap?.() }] : [])
             ]}
@@ -542,7 +547,7 @@ export function Composer({ spaceId, chatId, running, mode, commands, getVars, on
         <AttachmentChips atts={atts} spaceId={spaceId} onRemove={removeAtt} className="flex flex-wrap gap-1.5 border-b border-border px-2 py-1.5" />
         <div className="h-1.5 cursor-ns-resize" onMouseDown={startResize} onDoubleClick={() => setHeight(null)} title="Drag to resize (double-click for auto)" />
         <div className="absolute right-1.5 top-1.5 z-10">
-          <DictationButton spaceId={spaceId} onText={(t, prev) => insertAtCaret(t, prev)} cancelRef={dictCancel} flushRef={dictFlush} onIdle={() => setDictTick((n) => n + 1)} />
+          {dictOk && <DictationButton spaceId={spaceId} onText={(t, prev) => insertAtCaret(t, prev)} cancelRef={dictCancel} flushRef={dictFlush} onIdle={() => setDictTick((n) => n + 1)} />}
         </div>
         <GhostTextarea
           ref={ta}
@@ -568,7 +573,7 @@ export function Composer({ spaceId, chatId, running, mode, commands, getVars, on
           }}
           placeholder={mode ? `Task for ${mode.label} mode…` : 'Ask the agent or describe a task'}
           className="block w-full resize-none overflow-x-hidden bg-transparent pl-3 pr-10 text-[13px] leading-relaxed outline-none placeholder:text-muted-foreground"
-          style={{ height: height ?? undefined, minHeight: 44 }}
+          style={{ height: height ?? undefined, minHeight: 44, maxHeight: '36vh' }}
           rows={2}
         />
         <input

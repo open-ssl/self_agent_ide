@@ -10,18 +10,18 @@ const COLOR: Record<EvidenceItem['result'], string> = {
 
 export function EvidenceReport({ items }: { items: EvidenceItem[] }) {
   if (items.length === 0) {
-    return <div className="px-1 text-[12px] text-muted-foreground">no evidence report</div>
+    return <div className="px-1 text-[12px] text-muted-foreground">No checks reported</div>
   }
   return (
     <div className="overflow-x-auto rounded-md border border-border">
-      <table className="w-full text-left text-[12px]">
+      <table aria-label="Checks" className="w-full text-left text-[12px]">
         <thead className="text-muted-foreground">
           <tr>
             <th className="px-2 py-1 font-medium">ID</th>
-            <th className="px-2 py-1 font-medium">Requirement</th>
+            <th className="px-2 py-1 font-medium">Goal</th>
             <th className="px-2 py-1 font-medium">Check</th>
             <th className="px-2 py-1 font-medium">Result</th>
-            <th className="px-2 py-1 font-medium">Proof</th>
+            <th className="px-2 py-1 font-medium">Output</th>
           </tr>
         </thead>
         <tbody>

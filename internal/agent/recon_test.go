@@ -54,7 +54,7 @@ func TestReconPlanScoutsABigProjectInParallel(t *testing.T) {
 		t.Fatalf("a project of 60 files in 3 units must be scouted: %v %+v", ok, p)
 	}
 	for _, tk := range p.Tasks {
-		if !tk.ReadOnly || tk.TimeoutSec == 0 || len(tk.DependsOn) != 0 || !strings.Contains(tk.Prompt, "orchestrated turn") || tk.MaxToolCalls != 8 || tk.TimeoutSec != 25 || !tk.Scout {
+		if !tk.ReadOnly || tk.TimeoutSec == 0 || len(tk.DependsOn) != 0 || !strings.Contains(tk.Prompt, "orchestrated turn") || tk.MaxToolCalls != 12 || tk.TimeoutSec != 60 || !tk.Scout {
 			t.Fatalf("scouts are bounded, read-only and independent: %+v", tk)
 		}
 	}

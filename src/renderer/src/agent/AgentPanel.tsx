@@ -6,7 +6,7 @@ import { FixesPanel } from './FixesPanel'
 import { PlansWindow } from './PlansWindow'
 import { PlanCard } from './QuestionsCard'
 import { planVersions } from '@/store/plans'
-import { decidePlan, loadPlanAnswer } from './PlanActions'
+import { decidePlan, loadPlanAnswer, PlanActions } from './PlanActions'
 import { askConfirm } from '@/components/PromptHost'
 import type { Attachment } from '@shared/types'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -44,7 +44,7 @@ export function ContextMeter({ chat }: { chat: Chat }) {
       <>
         <button
           className="rounded px-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
-          title="Click to see where the context goes (live from the CLI session transcript)"
+          title="See what fills the context"
           onClick={() => setInspect(true)}
         >
           {ctx ? `context: ${fmtTokens(ctx.usedTokens)}` : chat.status === 'running' ? 'context: live…' : 'context: no data'}
@@ -118,7 +118,7 @@ function toBase64(f: Blob): Promise<string> {
 
 /** Aliases ("opus") and full ids ("claude-opus-5-5-20260101") of one model compare equal. */
 function sameModel(a: string, b: string): boolean {
-  const norm = (x: string) => x.toLowerCase().replace(/^opencode:/, '').replace(/^anthropic\//, '').replace(/-\d{8}$/, '').replace(/\[1m\]$/, '')
+  const norm = (x: string) => x.toLowerCase().replace(/^opencode:/, '') /* 'codex:' ids stay intact */.replace(/^anthropic\//, '').replace(/-\d{8}$/, '').replace(/\[1m\]$/, '')
   const x = norm(a)
   const y = norm(b)
   if (x === y) return true
@@ -127,7 +127,7 @@ function sameModel(a: string, b: string): boolean {
   return (alias(x) || alias(y)) && !!fam(x) && fam(x) === fam(y)
 }
 
-export function AgentPanel({ space, embedded }: { space: Space; embedded?: boolean }) {
+export function AgentPanel({ space, embedded, onCloseChat }: { space: Space; embedded?: boolean; onCloseChat?: () => void }) {
   const { chats, chatLists, modes, commands, updateSpace, loadChat, loadChats, toast, setOverlay } = useApp()
   const list = useMemo(() => chatLists[space.root] ?? [], [chatLists, space.root])
   const chat = space.activeChatId ? chats[space.activeChatId] : undefined
@@ -375,7 +375,7 @@ export function AgentPanel({ space, embedded }: { space: Space; embedded?: boole
         if (pick === 2) noHint(cur.id, true)
         if (pick === 1) {
           // Old bulky tool results leave the CLI session, so the next turns re-read much less.
-          // Providers without a Claude CLI transcript (OpenCode) skip trimming; sending still goes on.
+          // Providers without a Claude CLI transcript (OpenCode, Codex) skip trimming; sending still goes on.
           try {
             const st = await api.agent.trimHistory(cur.id)
             if (st.skipped) toast("History trimming isn't available for this provider; the message will still be sent.", 'info')
@@ -507,7 +507,6 @@ export function AgentPanel({ space, embedded }: { space: Space; embedded?: boole
   return (
     <div className="flex h-full flex-col bg-panel" data-focus-zone="agent">
       <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border px-2">
-        <span className="px-1 font-semibold">Agent</span>
         <span
           key={space.activeChatId ?? ''}
           title={chat?.title}
@@ -516,7 +515,7 @@ export function AgentPanel({ space, embedded }: { space: Space; embedded?: boole
           {chat ? chat.title || 'New chat' : space.draftChat ? 'New chat' : list.length ? 'Select a chat' : 'No chats'}
           {chat?.plan && (chat.plan.status === 'active' || chat.plan.reviewing) && (() => {
             const { done, total } = planProgress(chat.plan)
-            const review = chat.plan.reviewing ? (/[А-Яа-яЁё]/.test(chat.plan.title) ? ' · идёт ревью' : ' · reviewing') : ''
+            const review = chat.plan.reviewing ? ' · reviewing' : ''
             return total ? <span className="ml-1.5 text-[11px] text-muted-foreground">{done}/{total}{review}</span> : null
           })()}
         </span>
@@ -534,12 +533,12 @@ export function AgentPanel({ space, embedded }: { space: Space; embedded?: boole
         {!embedded && (<Button
           variant="ghost"
           size="icon"
-          title={space.agentFocus ? 'Back to IDE layout (⌃⌘A)' : 'Agent only — focus on the conversation (⌃⌘A)'}
+          title={space.agentFocus ? 'Show full layout (⌃⌘A)' : 'Focus on chat (⌃⌘A)'}
           onClick={() => updateSpace(space.id, (s) => ({ agentFocus: !s.agentFocus, showAgent: true }))}
         >
           {space.agentFocus ? <Minimize2 /> : <Maximize2 />}
         </Button>)}
-        <Button variant="ghost" size="icon" title="Plans (current plan and archive)" className={space.showPlans ? 'text-primary' : undefined} onClick={() => updateSpace(space.id, (s) => ({ showPlans: !s.showPlans }))}>
+        <Button variant="ghost" size="icon" title="Plans" className={space.showPlans ? 'text-primary' : undefined} onClick={() => updateSpace(space.id, (s) => ({ showPlans: !s.showPlans }))}>
           <ListChecks />
         </Button>
         <ChatHistory
@@ -557,12 +556,17 @@ export function AgentPanel({ space, embedded }: { space: Space; embedded?: boole
           }}
           onJump={(itemId) => bus.emit('scrollToItem', { spaceId: space.id, itemId })}
         />
-        <Button variant="ghost" size="icon" title="New Chat" onClick={newChat}>
+        <Button variant="ghost" size="icon" title="New chat" onClick={newChat}>
           <MessageSquarePlus />
         </Button>
         {!embedded && (
           <Button variant="ghost" size="icon" title="Hide" onClick={() => updateSpace(space.id, { showAgent: false })}>
             <Minus />
+          </Button>
+        )}
+        {embedded && onCloseChat && (
+          <Button variant="ghost" size="icon" title="Close chat (stays in history)" onClick={onCloseChat}>
+            <X />
           </Button>
         )}
       </div>
@@ -578,7 +582,6 @@ export function AgentPanel({ space, embedded }: { space: Space; embedded?: boole
         // Keyed by chat id: switching or creating a chat plays a short slide-in.
         <div ref={chatBoxRef} key={chat.id} className="flex min-h-0 flex-1 animate-chat-in">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {!(wide && chat.plan) && <PlanPanel chat={chat} spaceId={space.id} />}
           <FixesPanel chat={chat} />
           {pinnedPlan ? (
             <>
@@ -603,7 +606,14 @@ export function AgentPanel({ space, embedded }: { space: Space; embedded?: boole
           ) : (
             <ChatView chat={chat} spaceId={space.id} roomy={embedded || !!space.agentFocus} />
           )}
+          {/* Plan and its accept / auto controls sit at the bottom, right above the composer. */}
+          {pinnedPlan && (
+            <div className="mx-2 mb-1 max-h-[40vh] shrink-0 overflow-auto rounded-md border border-border bg-panel/80 p-2">
+              <PlanActions spaceId={space.id} itemId={pinnedPlan.id} text={pinnedPlan.text} path={pinnedPlan.path} />
+            </div>
+          )}
           <PlanProposal chat={chat} />
+          {!(wide && chat.plan) && <PlanPanel chat={chat} spaceId={space.id} />}
           </div>
           {wide && chat.plan && (
             <div className="w-[38%] min-w-[300px] max-w-[520px] shrink-0 border-l border-border">
@@ -717,7 +727,7 @@ function QueuedPrompts({ chatId, running }: { chatId: string; running: boolean }
           {items.length === 1 ? 'Queued' : `${items.length} queued — sent as one message`} {running ? 'when the agent is free' : '…'}
         </span>
         {items.length > 1 && (
-          <button className="flex items-center gap-1 hover:text-foreground disabled:opacity-40" disabled={!!editing} title="Send all as one new message (interrupts the agent)" onClick={() => void sendAll(chatId)}>
+          <button className="flex items-center gap-1 hover:text-foreground disabled:opacity-40" disabled={!!editing} title="Send all as one message" onClick={() => void sendAll(chatId)}>
             <Send className="h-3 w-3" /> Send all
           </button>
         )}
@@ -760,7 +770,7 @@ function QueuedPrompts({ chatId, running }: { chatId: string; running: boolean }
               </button>
             )}
             <button
-              title={editing?.id === q.id ? 'Save the edit first' : 'Send now (interrupts the agent)'}
+              title={editing?.id === q.id ? 'Save the edit first' : 'Send now'}
               className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
               disabled={editing?.id === q.id}
               onClick={() => void sendNow(chatId, q.id)}

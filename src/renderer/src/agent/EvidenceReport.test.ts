@@ -14,7 +14,7 @@ function render(el: React.ReactElement): HTMLElement {
 }
 
 it('shows the empty state', () => {
-  expect(render(React.createElement(EvidenceReport, { items: [] })).textContent).toBe('no evidence report')
+  expect(render(React.createElement(EvidenceReport, { items: [] })).textContent).toBe('No checks reported')
 })
 
 it('renders rows with result colors', () => {

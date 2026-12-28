@@ -90,6 +90,11 @@ type SelfOptions struct {
 	AllowSmartBash bool
 	// AllowGUI: connect the GUI tools (internal/gui + the bundled DeskDive connector) and pre-approve them.
 	AllowGUI bool
+	// GUIDelegateModel: a Claude model (e.g. haiku) that runs the GUI tools for the lead. The lead gets
+	// one gui_run tool instead of the GUI servers: every screen step then costs the light model, not the lead's.
+	GUIDelegateModel string
+	// GUIRoot: working dir of the delegated GUI worker.
+	GUIRoot string
 	// GUIBackground: the GUI tools work in a headless browser (nothing on screen) instead of DeskDive.
 	GUIBackground bool
 	// Ollama for smart_bash summaries ("" URL = default; Prefer false = rules only).
@@ -113,7 +118,7 @@ func MCPConfig(w Workspace, ids []string, catalog []Integration, selfBin string,
 	servers, allowed := integrationServers(w, ids, selfBin)
 	ocOn := so.OpenCodeRoot != "" && (so.OpenCodeModel != "" || so.OpenCodeLightModel != "")
 	clOn := so.ClaudeRoot != "" && (so.ClaudeAskModel != "" || so.ClaudeRunModel != "")
-	if (len(catalog) > 0 || so.CodeRoot != "" || so.SmartBashRoot != "" || so.AskLocal || ocOn || clOn) && selfBin != "" {
+	if (len(catalog) > 0 || so.CodeRoot != "" || so.SmartBashRoot != "" || so.AskLocal || ocOn || clOn || (so.AllowGUI && so.GUIDelegateModel != "")) && selfBin != "" {
 		type item struct {
 			ID      string `json:"id"`
 			Summary string `json:"summary"`
@@ -178,9 +183,24 @@ func MCPConfig(w Workspace, ids []string, catalog []Integration, selfBin string,
 				allowed = append(allowed, SmartBashTool)
 			}
 		}
+		if so.AllowGUI && so.GUIDelegateModel != "" {
+			gs := map[string]any{gui.ServerName: map[string]any{"command": selfBin, "args": []string{"--mcp-gui"}}}
+			gt := append([]string{}, gui.ToolNames...)
+			if so.GUIBackground {
+				gs[BrowserServer] = browserEntry(selfBin)
+				gt = append(gt, "mcp__"+BrowserServer)
+			} else if e, ok := deskDiveEntry(selfBin); ok {
+				gs[DeskDiveServer] = e
+				gt = append(gt, "mcp__"+DeskDiveServer)
+			}
+			gb, _ := json.Marshal(map[string]any{"mcpServers": gs})
+			env["SELF_IDE_GUI_MCP"], env["SELF_IDE_GUI_TOOLS"] = string(gb), strings.Join(gt, ",")
+			env["SELF_IDE_GUI_RUN_MODEL"], env["SELF_IDE_GUI_ROOT"] = so.GUIDelegateModel, so.GUIRoot
+			allowed = append(allowed, GUIRunTool)
+		}
 		servers[SelfServer] = map[string]any{"command": selfBin, "args": []string{"--mcp-selfide"}, "env": env}
 	}
-	if so.AllowGUI && selfBin != "" {
+	if so.AllowGUI && selfBin != "" && so.GUIDelegateModel == "" {
 		// IDE-specific GUI tools (sandboxed IDE copy, open URL) + DeskDive for the screen itself.
 		servers[gui.ServerName] = map[string]any{"command": selfBin, "args": []string{"--mcp-gui"}}
 		allowed = append(allowed, gui.ToolNames...)

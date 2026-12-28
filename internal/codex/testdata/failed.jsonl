@@ -1,0 +1,2 @@
+{"type":"thread.started","thread_id":"th_9"}
+{"type":"turn.failed","error":{"message":"401 unauthorized"}}

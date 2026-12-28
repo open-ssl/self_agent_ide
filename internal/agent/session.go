@@ -26,6 +26,7 @@ import (
 	"github.com/google/uuid"
 
 	"selfide/internal/claude"
+	"selfide/internal/codex"
 	"selfide/internal/defaults"
 	"selfide/internal/opencode"
 	"selfide/internal/settings"
@@ -194,6 +195,8 @@ type Manager struct {
 	SelfBin string
 	// OpenCode runs turns led by an OpenCode model (nil = opencode.Backend; a fake in tests).
 	OpenCode TurnRunner
+	// Codex runs turns led by a Codex model (nil = codex.Backend; a fake in tests).
+	Codex TurnRunner
 }
 
 // Provider runs agent turns (claude.Adapter; a fake in tests).
@@ -691,12 +694,18 @@ func (m *Manager) modesWith(root string, ids ...string) []claude.Mode {
 	ws := m.workspace(root)
 	if ws.Models.MidBackend != "opencode" && ws.Models.Mid != "" {
 		mid = ws.Models.Mid
+		if ws.Models.MidBackend == "codex" && !codex.IsModel(mid) {
+			mid = codex.Prefix + mid
+		}
 	}
 	if ws.Models.Heavy != "" {
 		heavy = ws.Models.Heavy
 	}
 	if ws.Models.Light != "" && ws.Models.LightBackend != "opencode" {
 		light = ws.Models.Light
+		if ws.Models.LightBackend == "codex" && !codex.IsModel(light) {
+			light = codex.Prefix + light
+		}
 	}
 	// Cognitive roles: the global bindings (Settings → roles) apply to every mode with explicit
 	// roles; a missing or unreadable config leaves the modes as they are (legacy tier mapping).
@@ -869,7 +878,9 @@ func (m *Manager) PreviewArgs(modeID, root string) []string {
 			inline, allowed := workspaces.MCPConfig(ws, ints, catalog, m.SelfBin, m.selfOptions(md, root))
 			ctx := claude.ArgsContext{ExtraAllowedTools: append(m.project(root).AdditionalAllowedTools, allowed...), MCPInline: inline,
 				EnabledPlugins: ws.Plugins, DisabledPlugins: claude.UserPlugins(""), ExtraSystem: workspaces.CatalogPrompt(catalog)}
-			if b, lead := turnBackend(md, ""); b == backendOpenCode {
+			if b, lead := turnBackend(md, ""); b == backendCodex {
+				return []string{"codex", "exec", "--json", "-m", codex.ModelID(lead), "-"}
+			} else if b == backendOpenCode {
 				return opencode.Preview(md, lead, inline, ctx.ExtraSystem)
 			}
 			if md.Skills {
@@ -1335,7 +1346,7 @@ func (m *Manager) Send(req SendRequest) error {
 		leadOverride = route.Model
 	}
 	backend, lead := turnBackend(mode, leadOverride)
-	if manual != "" && !opencode.IsModel(manual) {
+	if manual != "" && !opencode.IsModel(manual) && !codex.IsModel(manual) {
 		// A Claude model picked in the composer is the user's choice, not a routed tier: it is
 		// never swapped for the mode's OpenCode heavy model.
 		backend, lead = backendClaude, manual
@@ -1849,7 +1860,10 @@ func (m *Manager) Send(req SendRequest) error {
 	m.mu.Unlock()
 	m.waitPostTurn(c.ID)
 	var turn *claude.Turn
-	if backend == backendOpenCode {
+	if backend == backendCodex {
+		opts.Model = lead
+		turn = m.codexRunner().RunTurn(opts)
+	} else if backend == backendOpenCode {
 		opts.Model = lead
 		turn = m.openCode().RunTurn(opts)
 	} else {
@@ -1983,6 +1997,20 @@ func (m *Manager) Send(req SendRequest) error {
 					m.mu.Unlock()
 				}
 			}()
+		}
+		// Factory: a lead answer with a {"features":[...]} block is split into one child chat per feature
+		// (factory_features.go); the parent only reports the results.
+		if ok && !escalate && !orchHold && planNext == nil && req.step == nil && req.planContinue == "" && req.continueWith == "" &&
+			mode.ID == "factory" && !m.interrupted[c.ID] {
+			if feats, perr := ParseFeatures(assistantTextSince(c, startIdx)); perr == nil && len(feats) > 1 {
+				if _, busy := factoryRuns.LoadOrStore(c.ID, true); !busy {
+					m.sysItem(c, "info", fmt.Sprintf("Factory: %d features, each in its own session.", len(feats)))
+					go func(parent *Chat) {
+						defer factoryRuns.Delete(parent.ID)
+						m.runFactoryFeatures(parent, feats, 3)
+					}(c)
+				}
+			}
 		}
 		// A plain plan written by the lead in a coding mode becomes the chat's primary plan:
 		// a light model turns it into the IDE format. The model call runs outside m.mu.

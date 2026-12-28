@@ -41,6 +41,12 @@ const reconScouts = 4
 // reconMinWords: shorter messages ("fix it", "continue") are not worth a scan.
 const reconMinWords = 6
 
+// Minimum default scout budget (explicit settings still win; Claude scouts need ~15s to start).
+const (
+	scoutMinCalls      = 12
+	scoutMinTimeoutSec = 60
+)
+
 // Prescan bounds: terms per request, matches per file, characters handed to one scout.
 const (
 	prescanTerms   = 8
@@ -172,8 +178,8 @@ func (m *Manager) reconPlan(root, request string) (supervisor.Plan, bool) {
 		terms = terms[:prescanTerms]
 	}
 	opts := supervisor.ReconOptions{
-		MaxToolCalls: m.settingInt("scoutCalls", supervisor.ReconCalls),
-		TimeoutSec:   m.settingInt("scoutTimeoutSec", supervisor.ReconTimeoutSec),
+		MaxToolCalls: m.settingInt("scoutCalls", max(supervisor.ReconCalls, scoutMinCalls)),
+		TimeoutSec:   m.settingInt("scoutTimeoutSec", max(supervisor.ReconTimeoutSec, scoutMinTimeoutSec)),
 		Prescan:      func(a supervisor.Area) string { return prescan(root, a, terms) },
 	}
 	plan := supervisor.ReconPlanWith(request, areas, binding.Mid, opts)

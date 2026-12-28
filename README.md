@@ -44,6 +44,17 @@ make dmg SKIP_TESTS=1 NO_DESKDIVE=1 INSTALL=0   # no tests, no GUI helper, only 
 
 The app is signed with a `Self IDE Local` identity if your keychain has one, otherwise ad-hoc (macOS then asks for Screen Recording / Accessibility again after each rebuild). It is not notarized: build it yourself, or run `xattr -dr com.apple.quarantine "Self IDE.app"` on a downloaded copy.
 
+## Building for Windows
+
+Cross-built on macOS, Windows 10+ x64 only, not code-signed (SmartScreen will warn). GUI mode (DeskDive) is not shipped on Windows.
+
+```sh
+brew install makensis        # optional: without it you get a zip instead of an installer
+make windows                 # UI build -> GOOS=windows go build -> dist-windows/
+```
+
+Chain: `gen-defaults` + `vite build` → `scripts/windows-package.sh` → (optional) `go run goversioninfo@v1.4.1` embeds `build/windows/app.manifest`, `icon.ico` and the version → `go build -ldflags "-H windowsgui"` → `dist-windows/SelfIDE.exe` → `makensis build/windows/installer.nsi` → `dist-windows/SelfIDE-Setup.exe` (or `SelfIDE-windows-x64.zip` when `makensis` is missing). The installer puts the app in `%LOCALAPPDATA%\Programs\Self IDE`, adds a Start-menu shortcut and an uninstaller, and downloads the Evergreen WebView2 bootstrapper if the runtime is missing. The version is read from `build/wails/Info.plist`; `make release` uploads the Windows artifact next to the DMG. `build/windows/icon.ico` is a 256px PNG-in-ICO made from `build/icon.png`.
+
 ## Configuration
 
 | Where | What |

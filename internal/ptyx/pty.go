@@ -3,15 +3,9 @@ package ptyx
 
 import (
 	"os"
-	"os/exec"
 	"sync"
 	"time"
 	"unicode/utf8"
-
-	"github.com/creack/pty"
-
-	"selfide/internal/shell"
-	"selfide/internal/store"
 )
 
 type Event struct {
@@ -24,11 +18,6 @@ type Config struct {
 	Shell string            `json:"shell"`
 	Args  []string          `json:"args"`
 	Env   map[string]string `json:"env"`
-}
-
-type term struct {
-	f   *os.File
-	cmd *exec.Cmd
 }
 
 type Manager struct {
@@ -44,68 +33,6 @@ func New(emit func(Event)) *Manager {
 }
 
 func exists(p string) bool { _, err := os.Stat(p); return err == nil }
-
-func (m *Manager) Spawn(id, cwd string, cols, rows int, cfg Config) (string, error) {
-	m.Kill(id)
-	sh := cfg.Shell
-	if sh == "" || !exists(sh) {
-		sh = shell.Detect()
-	}
-	if !exists(cwd) {
-		cwd = store.Home()
-	}
-	cmd := exec.Command(sh, cfg.Args...)
-	cmd.Dir = cwd
-	env := os.Environ()
-	for k, v := range cfg.Env {
-		env = append(env, k+"="+v)
-	}
-	lang := os.Getenv("LANG")
-	if lang == "" {
-		lang = "en_US.UTF-8"
-	}
-	cmd.Env = append(env, "TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=self_ide", "LANG="+lang)
-	cmd.Env = append(cmd.Env, zshEnv(sh, env)...)
-	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: uint16(max(cols, 2)), Rows: uint16(max(rows, 2))})
-	if err != nil {
-		return "", err
-	}
-	t := &term{f: f, cmd: cmd}
-	m.mu.Lock()
-	m.terms[id] = t
-	m.mu.Unlock()
-	go m.read(id, t)
-	return sh, nil
-}
-
-func (m *Manager) read(id string, t *term) {
-	b := make([]byte, 32*1024)
-	for {
-		n, err := t.f.Read(b)
-		if n > 0 {
-			m.queue(id, b[:n])
-		}
-		if err != nil {
-			break
-		}
-	}
-	code := 0
-	if err := t.cmd.Wait(); err != nil {
-		if ee, ok := err.(*exec.ExitError); ok {
-			code = ee.ExitCode()
-		}
-	}
-	m.flush()
-	m.mu.Lock()
-	cur := m.terms[id] == t
-	if cur {
-		delete(m.terms, id)
-	}
-	m.mu.Unlock()
-	if cur {
-		m.emit(Event{ID: id, Exit: &code})
-	}
-}
 
 func (m *Manager) queue(id string, data []byte) {
 	m.mu.Lock()
@@ -153,31 +80,27 @@ func (m *Manager) get(id string) *term {
 	return m.terms[id]
 }
 
-func (m *Manager) Write(id, data string) {
-	if t := m.get(id); t != nil {
-		_, _ = t.f.Write([]byte(data))
-	}
-}
-
-func (m *Manager) Resize(id string, cols, rows int) {
-	if t := m.get(id); t != nil {
-		_ = pty.Setsize(t.f, &pty.Winsize{Cols: uint16(max(cols, 2)), Rows: uint16(max(rows, 2))})
-	}
-}
-
-func (m *Manager) Kill(id string) {
+// take removes and returns the terminal registered under id.
+func (m *Manager) take(id string) *term {
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	t := m.terms[id]
 	delete(m.terms, id)
+	return t
+}
+
+// finish flushes output and emits the exit event if t is still the current terminal for id.
+func (m *Manager) finish(id string, t *term, code int) {
+	m.flush()
+	m.mu.Lock()
+	cur := m.terms[id] == t
+	if cur {
+		delete(m.terms, id)
+	}
 	m.mu.Unlock()
-	if t == nil {
-		return
+	if cur {
+		m.emit(Event{ID: id, Exit: &code})
 	}
-	if t.cmd.Process != nil {
-		_ = t.cmd.Process.Signal(os.Interrupt)
-		_ = t.cmd.Process.Kill()
-	}
-	_ = t.f.Close()
 }
 
 func (m *Manager) KillAll() {

@@ -376,7 +376,7 @@ export function FindInFiles() {
     >
       {/* Title bar */}
       <div onMouseDown={startDrag} className="flex cursor-move select-none items-center gap-2 px-3 py-1.5">
-        <span className="font-semibold">Find in Files</span>
+        <span className="font-semibold">Find in files</span>
         {busy && <span className="text-[11px] text-muted-foreground">Searching…</span>}
         <div className="ml-auto flex items-center gap-1.5">
           <label className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -517,7 +517,7 @@ export function FindInFiles() {
 
       {/* Results */}
       <div ref={listRef} className="h-[38%] shrink-0 overflow-auto border-t border-border py-0.5">
-        {!q && <div className="flex h-full items-center justify-center text-muted-foreground">Type search query to find in files</div>}
+        {!q && <div className="flex h-full items-center justify-center text-muted-foreground">Type to search</div>}
         {q && !err && !busy && hits.length === 0 && <div className="flex h-full items-center justify-center text-muted-foreground">Nothing found</div>}
         {shown.map((h, i) => (
           <div

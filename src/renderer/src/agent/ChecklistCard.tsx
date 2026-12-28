@@ -7,7 +7,7 @@ import { ProgressBar } from './ProgressBar'
 
 const STATUS_TEXT: Record<ChecklistState['status'], string> = {
   running: 'Running',
-  waiting: 'Waiting for you',
+  waiting: 'Needs you',
   done: 'Done',
   failed: 'Failed',
   stopped: 'Stopped'
@@ -59,7 +59,7 @@ export function ChecklistCard({ chatId, state }: { chatId: string; state: Checkl
         <div className="border-b border-border px-3 py-1.5 text-[11px]">
           {failedChecks.length === 0 ? (
             <span className="flex items-center gap-1 text-muted-foreground">
-              <ShieldCheck className="h-3.5 w-3.5 text-success" /> Pre-flight: {state.preflight.map((p) => p.name).join(', ')}
+              <ShieldCheck className="h-3.5 w-3.5 text-success" /> Checked:{state.preflight.map((p) => p.name).join(', ')}
             </span>
           ) : (
             failedChecks.map((p) => (
@@ -96,7 +96,7 @@ export function ChecklistCard({ chatId, state }: { chatId: string; state: Checkl
             )}
             {s.status === 'waiting' && (
               <div className="ml-6 mt-1.5 flex gap-1.5">
-                <Button size="sm" onClick={() => decide('continue')}>Run step</Button>
+                <Button size="sm" onClick={() => decide('continue')}>Run</Button>
                 <Button size="sm" variant="outline" onClick={() => decide('skip')}>Skip</Button>
                 <Button size="sm" variant="ghost" onClick={() => decide('stop')}>Stop</Button>
               </div>

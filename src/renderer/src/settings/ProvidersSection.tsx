@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import type { AppSettings, ProviderInfo, ProviderUsage, UsagePeriod } from '@shared/types'
 import { api, errMsg, fmtTokens } from '@/lib/utils'
-import { reloadCatalog } from '@/lib/models'
+import { reloadCatalog, useCodexModels } from '@/lib/models'
 
 const spendLine = (p: UsagePeriod) => `${p.prompts} prompts · ${fmtTokens(p.tokensIn + p.tokensOut)} tokens · $${p.costUSD.toFixed(2)}`
 import { useApp } from '@/store/app'
@@ -23,6 +23,9 @@ export function ProvidersSection() {
   const [usage, setUsage] = useState<ProviderUsage[]>([])
   const spend = (id: string) => usage.find((u) => u.id === id)?.usage
   const root = useApp((st) => st.spaces.find((x) => x.id === st.activeSpaceId)?.root)
+
+  const codexList = useCodexModels()
+  const [cxModel, setCxModel] = useState('')
 
   useEffect(() => {
     void api.providers.list(root).then(setList)
@@ -71,7 +74,7 @@ export function ProvidersSection() {
             <label className="flex items-center gap-2 text-[13px]">
               Show limits in the status bar
               <Switch
-                checked={s?.providers.showLimits?.[p.id as 'claude' | 'opencode'] ?? p.id === 'claude'}
+                checked={s?.providers.showLimits?.[p.id as 'claude' | 'opencode' | 'codex'] ?? p.id !== 'opencode'}
                 onCheckedChange={(v) => s && setS({ ...s, providers: { ...s.providers, showLimits: { ...s.providers.showLimits, [p.id]: v } } })}
               />
             </label>
@@ -130,10 +133,32 @@ export function ProvidersSection() {
           </div>
         )
       })}
-      <div className="rounded-lg border border-dashed border-border p-4 opacity-50">
-        <div className="text-[14px] font-medium">Codex — coming soon</div>
-        <div className="text-[12px] text-muted-foreground">Support for other providers is coming later.</div>
-      </div>
+      {(() => {
+        const cx = list.find((p) => p.id === 'codex')
+        const state = !cx?.installed ? 'Not installed' : !cx.loggedIn ? 'Not signed in' : 'Ready'
+        return (
+          <div className="space-y-3 rounded-lg border border-border p-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="text-[14px] font-medium">Codex {cx?.version && <span className="ml-2 text-muted-foreground">Version {cx.version}</span>}</div>
+                {cx?.binary && <div className="text-[11px] text-muted-foreground">{cx.binary}</div>}
+              </div>
+              <Badge variant={state === 'Ready' ? 'success' : 'warning'}>{state}</Badge>
+            </div>
+            {cx?.error && <div className="text-[12px] text-destructive">{cx.error}</div>}
+            {!cx?.installed && <div className="text-[12px] text-muted-foreground">Install: <code className="rounded bg-muted px-1">npm i -g @openai/codex</code></div>}
+            {!cx?.loggedIn && <div className="text-[12px] text-muted-foreground">Sign in: run <code className="rounded bg-muted px-1">codex login</code> and choose Sign in with ChatGPT (uses your ChatGPT subscription, no API key)</div>}
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" disabled={!!busy} onClick={() => run('codex', async () => { setList(await api.providers.list(root)); reloadCatalog() })}><RefreshCw /> Refresh</Button>
+            </div>
+            {codexList.length > 0 && (
+              <Field label="Models" hint="Pick Codex models per chat in the model picker.">
+                <Select value={cxModel || codexList[0].id} onChange={setCxModel} options={codexList.map((m) => ({ value: m.id, label: m.name ?? m.label }))} />
+              </Field>
+            )}
+          </div>
+        )
+      })()}
     </div>
   )
 }

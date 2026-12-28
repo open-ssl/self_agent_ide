@@ -1,61 +1,53 @@
 package workspaces
 
 import (
-	"context"
 	"errors"
-	"os/exec"
 	"strings"
-	"time"
 )
 
-// Secrets live in the macOS Keychain (service "self_ide", account "<workspace>/<NAME>").
-// Values go through `security -i` on stdin so they never appear in the process list.
+// Secrets are kept in the OS credential store (macOS Keychain, Windows Credential Manager).
+// The service is "self_ide" and the account "<workspace>/<NAME>"; platform code lives in
+// secrets_darwin.go, secrets_windows.go and secrets_other.go.
 
 const keychainService = "self_ide"
 
 func account(ws, name string) string { return ws + "/" + name }
 
-func keychainQuote(s string) string {
-	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
+// SecretStore is the platform credential store.
+type SecretStore interface {
+	Get(ws, name string) (string, error)
+	Set(ws, name, value string) error
+	// Delete of a missing secret is not an error.
+	Delete(ws, name string) error
+	// List returns the secret names stored for ws.
+	List(ws string) ([]string, error)
 }
 
-func security(stdin string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "/usr/bin/security", args...)
-	if stdin != "" {
-		cmd.Stdin = strings.NewReader(stdin)
-	}
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		msg := strings.TrimSpace(string(out))
-		if msg == "" {
-			msg = err.Error()
-		}
-		return "", errors.New(msg)
-	}
-	return strings.TrimRight(string(out), "\n"), nil
-}
+// secretStore is the active store; tests may replace it.
+var secretStore SecretStore = newPlatformSecretStore()
 
-func SecretGet(ws, name string) (string, error) {
-	return security("", "find-generic-password", "-s", keychainService, "-a", account(ws, name), "-w")
-}
+func SecretGet(ws, name string) (string, error) { return secretStore.Get(ws, name) }
 
 func SecretSet(ws, name, value string) error {
 	if !validEnvName(name) {
 		return errors.New("secret name must be an env variable name (A-Z, 0-9, _)")
 	}
-	line := "add-generic-password -U -s " + keychainQuote(keychainService) + " -a " + keychainQuote(account(ws, name)) + " -w " + keychainQuote(value) + "\n"
-	_, err := security(line, "-i")
-	return err
+	return secretStore.Set(ws, name, value)
 }
 
-func SecretDelete(ws, name string) error {
-	_, err := security("", "delete-generic-password", "-s", keychainService, "-a", account(ws, name))
-	if err != nil && strings.Contains(err.Error(), "could not be found") {
-		return nil
+func SecretDelete(ws, name string) error { return secretStore.Delete(ws, name) }
+
+func SecretList(ws string) ([]string, error) { return secretStore.List(ws) }
+
+// namesForWorkspace extracts NAME from accounts "<ws>/<NAME>".
+func namesForWorkspace(accounts []string, ws string) []string {
+	var out []string
+	for _, a := range accounts {
+		if n, ok := strings.CutPrefix(a, ws+"/"); ok && n != "" {
+			out = append(out, n)
+		}
 	}
-	return err
+	return out
 }
 
 func validEnvName(n string) bool {

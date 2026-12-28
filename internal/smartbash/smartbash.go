@@ -9,12 +9,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
-	"os/exec"
 	"regexp"
 	"strings"
 	"time"
 
+	"selfide/internal/shell"
 	"selfide/internal/small"
 	"selfide/internal/toolout"
 )
@@ -76,19 +75,11 @@ func OllamaSummarizer(o small.Ollama) Summarizer {
 	}
 }
 
-func shell() string {
-	if s := os.Getenv("SHELL"); s != "" {
-		return s
-	}
-	return "/bin/sh"
-}
-
 // Run executes command in dir with a time limit and compresses the output.
 func Run(ctx context.Context, dir, command string, timeout time.Duration, sum Summarizer) Result {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, shell(), "-c", command)
-	cmd.Dir = dir
+	cmd := shell.Command(ctx, dir, nil, command)
 	var buf bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &buf, &buf
 	err := cmd.Run()

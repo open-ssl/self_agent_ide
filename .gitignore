@@ -6,6 +6,7 @@ native/ai-helper/.build/
 bin/
 cmd/selfide/dist-web/
 dist-wails/
+dist-windows/
 .idea
 *.env
 *.tsbuildinfo

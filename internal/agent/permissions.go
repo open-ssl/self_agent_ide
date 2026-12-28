@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"os/exec"
 	"regexp"
 	"slices"
@@ -14,6 +13,7 @@ import (
 
 	"selfide/internal/claude"
 	"selfide/internal/safeguard"
+	"selfide/internal/shell"
 	"selfide/internal/workspaces"
 )
 
@@ -252,11 +252,8 @@ var approvedTimeout = 5 * time.Minute
 
 // runShell runs a command in the user's shell (replaced in tests).
 var runShell = func(ctx context.Context, dir, command string) ([]byte, error) {
-	sh := os.Getenv("SHELL")
-	if sh == "" {
-		sh = "/bin/sh"
-	}
-	cmd := exec.CommandContext(ctx, sh, "-c", command)
+	sh := shell.UserShell()
+	cmd := exec.CommandContext(ctx, sh, shell.CommandArgs(sh, command)...)
 	cmd.Dir = dir
 	return cmd.CombinedOutput()
 }

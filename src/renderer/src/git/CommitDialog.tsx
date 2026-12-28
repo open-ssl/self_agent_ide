@@ -16,6 +16,7 @@ import { allFolderIds, buildTree, checkState, toChange, type ChangeFile, type Ch
 import { lineDiff, rollbackHunk, type Hunk } from '@shared/changeMarkers'
 import { monaco } from '@/lib/monaco'
 import { flushWrites } from '@/editor/EditorArea'
+import { modKey } from '@/lib/platform'
 
 const KIND_CLASS: Record<ChangeFile['kind'], string> = {
   modified: 'text-[#6897BB]',
@@ -441,7 +442,7 @@ function CommitBody({ root, close }: { root: string; close: () => void }) {
       }}
       onKeyDown={(e) => {
         // ⌘E — Commit Message History (IDE keymap), keyboard-navigable.
-        if (e.metaKey && !e.shiftKey && e.code === 'KeyE') {
+        if (modKey(e) && !e.shiftKey && e.code === 'KeyE') {
           e.preventDefault()
           setHistoryIdx(0)
           setHistoryOpen((v) => !v && history.length > 0)

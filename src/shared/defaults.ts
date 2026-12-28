@@ -167,9 +167,9 @@ export const DEFAULT_MODES: AgentMode[] = [
     supervisor: false,
     gui: true,
     guiView: 'background' as const,
-    primary: 'mid',
+    primary: 'light',
     routing: 'off',
-    efforts: { mid: 'medium' as const },
+    efforts: { light: 'low' as const, mid: 'medium' as const },
     prefix: '',
     suffix: '',
     permissionMode: 'auto',
@@ -273,7 +273,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     ollamaUrl: 'http://localhost:11434',
     // '' = Ollama is not configured; it is used only when the user picks a model and turns it on.
     ollamaModel: '',
-    preferOllama: false
+    preferOllama: false,
+    showLimits: { claude: true, opencode: false, codex: true }
   },
   // Global role bindings: '' model = the provider default (supervisor = heavy, scout/utility = light,
   // executor/reviewer = mid); a mode's `roles` overrides them.

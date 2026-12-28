@@ -13,6 +13,7 @@ import (
 
 	"selfide/internal/claude"
 	"selfide/internal/gitx"
+	"selfide/internal/shell"
 )
 
 // The post_check is deterministic: no model. After a request that changed files it runs the
@@ -166,7 +167,7 @@ func runChecksTimeout(ctx context.Context, checks []checkCmd, timeout time.Durat
 		start := time.Now()
 		var cmd *exec.Cmd
 		if c.Sh != "" {
-			cmd = exec.CommandContext(ctx, "/bin/sh", "-c", c.Sh)
+			cmd = shell.Command(ctx, "", nil, c.Sh)
 		} else {
 			cmd = exec.CommandContext(ctx, c.Args[0], c.Args[1:]...)
 		}

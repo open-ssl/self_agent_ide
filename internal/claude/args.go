@@ -34,9 +34,11 @@ type Mode struct {
 	// GUI: computer/browser control tools (internal/gui).
 	GUI bool `json:"gui"`
 	// GUIView: "live" = DeskDive on the real screen; "" / "background" = a headless browser.
-	GUIView    string `json:"guiView"`
-	Supervisor bool   `json:"supervisor"`
-	Primary    string `json:"primary"`
+	GUIView string `json:"guiView"`
+	// GUIDelegate: a Claude model (e.g. "haiku") that runs the GUI tools for the lead in any mode, so screen steps are fast and cheap; "" = the lead uses them itself.
+	GUIDelegate string `json:"guiDelegate"`
+	Supervisor  bool   `json:"supervisor"`
+	Primary     string `json:"primary"`
 	// MinTier / MaxTier: bounds for Auto routing (light | mid | heavy); "" = derived, see TierBounds.
 	MinTier         string   `json:"minTier,omitempty"`
 	MaxTier         string   `json:"maxTier,omitempty"`
@@ -309,7 +311,7 @@ func SessionModel(m Mode) string {
 
 // ClaudeModel: id unless it is an OpenCode model ("opencode:…"), then "" (no stand-in model).
 func ClaudeModel(id string) string {
-	if strings.HasPrefix(id, "opencode:") {
+	if strings.HasPrefix(id, "opencode:") || strings.HasPrefix(id, "codex:") {
 		return ""
 	}
 	return id
@@ -342,6 +344,9 @@ func BuildArgs(m Mode, ctx ArgsContext) ([]string, map[string]string, error) {
 	// agent.modes(); an "opencode:" id never reaches a Claude flag and is never replaced.
 	if strings.HasPrefix(model, "opencode:") {
 		return nil, nil, errors.New("The lead model " + model + " is not a Claude model: this turn must run on the OpenCode backend")
+	}
+	if strings.HasPrefix(model, "codex:") {
+		return nil, nil, errors.New("The lead model " + model + " is not a Claude model: this turn must run on the Codex backend")
 	}
 	m.LightModel = ClaudeModel(m.LightModel)
 	m.MidModel = ClaudeModel(m.MidModel)

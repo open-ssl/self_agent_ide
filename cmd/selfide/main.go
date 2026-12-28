@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"runtime"
 	"selfide/internal/agent"
 	"selfide/internal/gui"
 	"selfide/internal/httpsession"
@@ -109,7 +110,7 @@ func main() {
 
 	app.Menu.SetApplicationMenu(buildMenu(app, func(a string) { emit(evtMenu, a) }))
 
-	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
+	winOpts := application.WebviewWindowOptions{
 		Title:            "Self IDE",
 		Width:            1600,
 		Height:           1000,
@@ -124,7 +125,9 @@ func main() {
 			DisableEscapeExitsFullscreen: true,
 			InvisibleTitleBarHeight:      0,
 		},
-	})
+	}
+	platformWindowOptions(&winOpts)
+	win := app.Window.NewWithOptions(winOpts)
 	b.win = win
 	// In full screen macOS shows its own title bar; the UI drops its traffic-light padding.
 	win.OnWindowEvent(events.Common.WindowFullscreen, func(*application.WindowEvent) { emit(evtMenu, "fullscreen:on") })
@@ -145,10 +148,12 @@ func buildMenu(app *application.App, action func(string)) *application.Menu {
 	// Shortcuts are handled by the renderer keymap; the menu only shows the hint.
 	appMenu.Add("Settings…").OnClick(func(*application.Context) { action("settings") })
 	appMenu.AddSeparator()
-	appMenu.AddRole(application.Hide)
-	appMenu.AddRole(application.HideOthers)
-	appMenu.AddSeparator()
-	appMenu.AddRole(application.Quit)
+	if runtime.GOOS == "darwin" { // Hide/Hide Others are macOS-only roles
+		appMenu.AddRole(application.Hide)
+		appMenu.AddRole(application.HideOthers)
+		appMenu.AddSeparator()
+	}
+	appMenu.AddRole(application.Quit) // role accelerator is CmdOrCtrl-aware (Cmd+Q / Alt+F4 on Windows)
 
 	file := m.AddSubmenu("File")
 	file.Add("Open Project…").OnClick(func(*application.Context) { action("openFile") })

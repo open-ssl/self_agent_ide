@@ -116,7 +116,7 @@ export function QuickOpen() {
             else if (e.key === 'ArrowUp') (e.preventDefault(), setSel((s) => Math.max(s - 1, 0)))
             else if (e.key === 'Enter') (e.preventDefault(), choose(sel))
           }}
-          placeholder="Enter a name…"
+          placeholder="File name"
           className="w-full border-b border-border bg-transparent px-3 py-2.5 text-[14px] outline-none"
         />
         <div ref={listRef} className="max-h-[50vh] overflow-auto py-1">

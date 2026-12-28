@@ -10,6 +10,7 @@ import (
 	"selfide/internal/agent"
 	"selfide/internal/bridge"
 	"selfide/internal/claude"
+	"selfide/internal/codex"
 	"selfide/internal/memory"
 	"selfide/internal/workspaces"
 )
@@ -218,9 +219,19 @@ func registerAgentHandlers(r *bridge.Registry, s *services) {
 		}
 		return info
 	}
+	codexInfo := func() claude.ProviderInfo {
+		path, ok := codex.Installed()
+		info := claude.ProviderInfo{ID: "codex", Name: "Codex", Installed: ok, CheckedAt: nowMs()}
+		if ok {
+			info.Binary = path
+			info.Path = &path
+			info.LoggedIn = codex.LoggedIn()
+		}
+		return info
+	}
 	r.Handle("providers.list", func(a A) (any, error) {
 		s.envReady.Wait()
-		return []claude.ProviderInfo{cached(false), openCode(str(a, 0))}, nil
+		return []claude.ProviderInfo{cached(false), openCode(str(a, 0)), codexInfo()}, nil
 	})
 	// What each connected provider reports about its use: Claude has quota windows (rateLimits,
 	// shown from agent turns), OpenCode has spent tokens/cost per period and per model.
@@ -232,6 +243,9 @@ func registerAgentHandlers(r *bridge.Registry, s *services) {
 		return out, nil
 	})
 	r.Handle("providers.setKey", func(a A) (any, error) {
+		if str(a, 0) == "codex" {
+			return nil, errors.New("Codex uses ChatGPT sign-in (run `codex login`), no API key")
+		}
 		if str(a, 0) != "opencode" {
 			return nil, errors.New("Provider " + str(a, 0) + " has no API key")
 		}
@@ -294,6 +308,16 @@ func registerAgentHandlers(r *bridge.Registry, s *services) {
 		return gateOllamaMap(out, on), nil
 	})
 	r.Handle("providers.models", func(a A) (any, error) {
+		if str(a, 0) == "codex" {
+			out := []map[string]string{}
+			for _, m := range codex.Models() {
+				out = append(out, map[string]string{
+					"id": m.ID, "name": m.Name, "label": m.Name, "weight": "any",
+					"canonical": m.ID, "description": "",
+				})
+			}
+			return out, nil
+		}
 		if str(a, 0) == "opencode" {
 			s.envReady.Wait()
 			on := s.ollamaOn()

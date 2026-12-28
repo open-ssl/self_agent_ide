@@ -231,11 +231,16 @@ func TestDispatchRunsDisjointTasksTogether(t *testing.T) {
 func TestJunkShellStepsStopAnExecutor(t *testing.T) {
 	o := &orchestration{}
 	s := o.stat("t1", "light", "m")
-	if s.add("shell", map[string]any{"command": "git status --porcelain && git log --oneline -12"}, true) {
-		t.Fatal("one junk step is tolerated")
+	if s.add("shell", map[string]any{"command": "git status --porcelain && git log --oneline -12"}, true) || s.junk != 0 {
+		t.Fatal("git status/log are not junk")
+	}
+	for i, cmd := range []string{"make test", "go test ./...", "pnpm install"} {
+		if s.add("shell", map[string]any{"command": cmd}, true) {
+			t.Fatalf("junk step %d (%s) is tolerated", i+1, cmd)
+		}
 	}
 	if !s.add("shell", map[string]any{"command": "ls -la ~/.self_ide"}, true) || !s.Junk {
-		t.Fatal("the second junk step must stop the task")
+		t.Fatal("the fourth junk step must stop the task")
 	}
 }
 

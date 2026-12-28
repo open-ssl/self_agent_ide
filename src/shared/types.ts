@@ -194,7 +194,7 @@ export interface Workspace {
   /** '' / undefined = the shared Claude login; otherwise an account id (own CLAUDE_CONFIG_DIR). */
   claudeAccount?: string
   /** Tier models of this workspace ('' = global default). midBackend 'opencode': mid is an opencode "provider/model". */
-  models?: { heavy?: string; mid?: string; light?: string; midBackend?: 'claude' | 'opencode'; lightBackend?: 'claude' | 'opencode' }
+  models?: { heavy?: string; mid?: string; light?: string; midBackend?: 'claude' | 'opencode' | 'codex'; lightBackend?: 'claude' | 'opencode' | 'codex' }
   env?: Record<string, string>
   /** Env names whose values are stored in the macOS Keychain. */
   secrets?: string[]
@@ -339,6 +339,7 @@ export interface TerminalSettings {
 export interface ProviderSettings {
   claude: { enabled: boolean; binaryPath: string; autoUpdate: boolean }
   appleIntelligence: { enabled: boolean }
+  codex?: { enabled: boolean; binaryPath?: string }
   /** Default heavy model for modes that do not set their own. */
   heavyModel: string
   /** Default mid (executor) model: implementer/reviewer subagents and the router's mid tier. */
@@ -346,7 +347,7 @@ export interface ProviderSettings {
   /** Default light model: modes without their own, plus chat titles and commit messages. */
   smallModel: string
   /** Which providers' limits show in the status bar (Claude on by default, OpenCode off). */
-  showLimits?: { claude?: boolean; opencode?: boolean }
+  showLimits?: { claude?: boolean; opencode?: boolean; codex?: boolean }
   /** Which OpenCode catalogs appear in model pickers: the Go subscription, Zen or both (default). */
   openCodeModels?: 'both' | 'go' | 'zen'
   /** Local Ollama server (default http://localhost:11434). */
@@ -983,6 +984,8 @@ export interface ProviderInfo {
   account: string | null
   plan: string | null
   loggedIn: boolean
+  /** Binary path reported by the backend (Codex). */
+  binary?: string
   error?: string
   latestVersion?: string | null
   checkedAt: number
@@ -1016,6 +1019,8 @@ export interface ProviderUsage {
 export interface ModelOption {
   id: string
   label: string
+  /** Codex models: readable name from the backend. */
+  name?: string
   weight: 'heavy' | 'light' | 'any'
   /** One-line description shown in the model picker. */
   description?: string

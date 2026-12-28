@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -41,11 +42,36 @@ func (m *Manager) orchParallel() int {
 }
 
 // execJunkLimit: junk shell steps (see junkRe) an executor may take before it is stopped.
-const execJunkLimit = 2
+const execJunkLimit = 4
 
-// junkRe: shell commands an executor never needs: repo status/history (the harness shows the diff
-// itself), listing the IDE's own config, the whole test suite.
-var junkRe = regexp.MustCompile(`(?i)(\bgit\s+(status|log|diff|show|branch|stash)\b|\.self_ide|\bmake\s+(test|dev|build|dmg|doctor|clean)\b|go\s+test\s+(\./\.\.\.|-count)|\bpnpm\s+(test|install|build)\b)`)
+// execIdleLimit: steps without a change an edit task may take; scales with the files it was given
+// (12 + 6 per scope file, cap 40). No scope: execExploreLimit.
+func execIdleLimit(scope int) int {
+	if scope <= 0 {
+		return execExploreLimit
+	}
+	return min(12+6*scope, 40)
+}
+
+// junkRe: only whole-suite runs and listing the IDE's own config. git status/log/diff and
+// single-file or single-package tests are allowed.
+var junkRe = regexp.MustCompile(`(?i)(\b(ls|find|tree|cat|du)\b[^|;&]*\.self_ide|\bmake\s+(test|build|dmg)\b|\bgo\s+test\s+(\S+\s+)*\./\.\.\.(\s|$)|\bpnpm\s+(test|install|build)\b)`)
+
+// inScope: a Read of a file named in the task scope (exact path or path suffix either way).
+func inScope(scope []string, in map[string]any) bool {
+	p, _ := in["file_path"].(string)
+	if p == "" {
+		return false
+	}
+	p = filepath.ToSlash(p)
+	for _, s := range scope {
+		s = strings.TrimPrefix(filepath.ToSlash(s), "./")
+		if s != "" && (p == s || strings.HasSuffix(p, "/"+s)) {
+			return true
+		}
+	}
+	return false
+}
 
 // changeRe: shell commands that change files or verify the change (not exploration).
 var changeRe = regexp.MustCompile(`(?i)(sed\s+-i|\btee\b|git\s+(apply|checkout|restore|add)|\bpatch\b|\bmv\b|\bcp\b|gofmt|goimports|go\s+(build|test|vet)|\bmake\b|\bpnpm\b|\bnpm\b|\bnpx\b|\btsc\b|vitest|>)`)
@@ -67,7 +93,10 @@ type taskStats struct {
 	junk      int
 	started   time.Time
 	Duration  time.Duration
+	scope     []string // files named in the task: reading them is not idle
 }
+
+func (s *taskStats) idleLimit() int { return execIdleLimit(len(s.scope)) }
 
 // add records a step; true when the task just hit the exploration limit.
 func (s *taskStats) add(name string, in map[string]any, limit bool) bool {
@@ -83,6 +112,14 @@ func (s *taskStats) add(name string, in map[string]any, limit bool) bool {
 	switch name {
 	case "Edit", "Write", "MultiEdit", "NotebookEdit":
 		changes, edit = true, true
+	case "Read":
+		if inScope(s.scope, in) {
+			// A scope read is neither progress nor idle.
+			if s.Edits > 0 {
+				s.sinceEdit++
+			}
+			return false
+		}
 	case "Bash":
 		cmd, _ := in["command"].(string)
 		changes = changeRe.MatchString(cmd)
@@ -111,7 +148,7 @@ func (s *taskStats) add(name string, in map[string]any, limit bool) bool {
 		s.Trimmed = true
 		return true
 	}
-	if limit && !s.Trimmed && !s.Stalled && s.idle >= execExploreLimit {
+	if limit && !s.Trimmed && !s.Stalled && s.idle >= s.idleLimit() {
 		s.Stalled = true
 		return true
 	}

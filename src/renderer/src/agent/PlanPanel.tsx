@@ -38,18 +38,18 @@ const PANEL_TEXT = {
     approve: 'Принять', approveTip: 'Отложенный пункт: проверьте сами и примите. После последнего пойдёт ревью', decisions: 'Решения агента', noDecisions: 'Решений пока нет', showReport: 'Итог ревью', hideReport: 'Скрыть итог', reviewedOk: 'ревью пройдено'
   },
   en: {
-    reviewNow: 'Review what is done so far (open items are left out)', removeItem: 'Remove this item from the plan', restoreItem: 'Put this item back into the plan', finish: 'Finish the plan (mark it done)', cancel: 'Cancel the plan',
-    cancelAsk: 'Cancel the plan and roll back the code?\nUncommitted changes are saved to git stash; the branch returns to the commit the plan started from.',
-    rollback: 'Roll back the code', keep: 'Cancel without rollback', complete: 'complete', cancelled: 'cancelled', next: 'next',
-    reviewing: 'review in progress', reviewRun: 'Plan review in progress', reviewWait: 'all items are done, the reviewer is starting…',
-    passed: 'Review passed: the feature is done', failed: 'The review found gaps: the plan goes on with the fixes', unfinished: 'The review did not finish', round: 'round',
-    approve: 'Approve', approveTip: 'Deferred item: check it yourself, then approve. After the last one the review runs', decisions: 'Agent decisions', noDecisions: 'No decisions yet', showReport: 'Review summary', hideReport: 'Hide summary', reviewedOk: 'review passed'
+    reviewNow: 'Review finished items', removeItem: 'Remove from plan', restoreItem: 'Put back in plan', finish: 'Mark plan as done', cancel: 'Cancel plan',
+    cancelAsk: 'Cancel the plan and roll back the code?\nUncommitted changes are saved to git stash.',
+    rollback: 'Roll back code', keep: 'Cancel only', complete: 'done', cancelled: 'cancelled', next: 'next',
+    reviewing: 'reviewing', reviewRun: 'Reviewing the plan', reviewWait: 'All items are done. Starting the review…',
+    passed: 'Review passed', failed: 'Review found issues. The plan continues with fixes', unfinished: 'Review did not finish', round: 'round',
+    approve: 'Approve', approveTip: 'Check this item yourself, then approve it', decisions: 'Agent decisions', noDecisions: 'No decisions yet', showReport: 'Review summary', hideReport: 'Hide summary', reviewedOk: 'review passed'
   }
 }
 
 const PROPOSAL_TEXT = {
   ru: { title: 'Агент предлагает изменить план', accept: 'Добавить в план', reject: 'Отклонить' },
-  en: { title: 'The agent proposes a change to the plan', accept: 'Add to plan', reject: 'Reject' }
+  en: { title: 'The agent suggests a plan change', accept: 'Add to plan', reject: 'Reject' }
 }
 
 /** A proposed plan change, shown at the bottom of the chat above the composer (never over the messages). */
@@ -96,11 +96,11 @@ export function PlanPanel({ chat, spaceId, side }: { chat: Chat; spaceId: string
     })
   }
   return (
-    <div className={side ? 'flex h-full min-h-0 flex-col bg-panel/80 px-3 py-2' : 'relative z-20 shrink-0 border-b border-border bg-panel/80 px-3 py-2'}>
+    <div className={side ? 'flex h-full min-h-0 flex-col bg-panel/80 px-3 py-2' : 'relative z-20 shrink-0 border-t border-border bg-panel/80 px-3 py-2'}>
       <div className="flex items-center gap-2">
         <button className="flex min-w-0 flex-1 items-center gap-1.5 text-left" onClick={toggle}>
           {open ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
-          <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Plan</span>
+          <span className="shrink-0 text-[11px] font-semibold text-muted-foreground">Plan</span>
           <span className="truncate text-[13px] font-medium">{p.title}</span>
           <span className="shrink-0 text-[11px] text-muted-foreground">
             {done}/{total}
@@ -172,7 +172,7 @@ export function PlanPanel({ chat, spaceId, side }: { chat: Chat; spaceId: string
         </div>
       )}
       {open && (
-        <ol className={side ? 'mt-2 min-h-0 flex-1 space-y-0.5 overflow-auto' : 'absolute inset-x-0 top-full max-h-[50vh] space-y-0.5 overflow-auto border-b border-border bg-panel px-3 py-2 shadow-lg'}>
+        <ol className={side ? 'mt-2 min-h-0 flex-1 space-y-0.5 overflow-auto' : 'absolute inset-x-0 bottom-full max-h-[50vh] space-y-0.5 overflow-auto border-t border-border bg-panel px-3 py-2 shadow-lg'}>
           {p.items.map((it, idx) => {
             let full = it.state === 'done'
             for (let j = idx + 1; full && j < p.items.length && p.items[j].depth > it.depth; j++) if (p.items[j].state !== 'done' && p.items[j].state !== 'skipped') full = false
@@ -180,7 +180,7 @@ export function PlanPanel({ chat, spaceId, side }: { chat: Chat; spaceId: string
             <li key={it.num} className="flex items-start" style={{ paddingLeft: it.depth * 16 }}>
               <button
                 className={cn('flex min-w-0 flex-1 items-start gap-1.5 rounded px-1 py-0.5 text-left text-[12px] hover:bg-accent', it.state === 'skipped' && 'text-muted-foreground/60 line-through', it.state === 'deferred' && 'text-muted-foreground')}
-                title="Click: done → skipped → after my check → to do"
+                title="Click to change status"
                 onClick={() => run(() => api.agent.setPlanItem(chat.id, it.num, next[it.state]))}
               >
                 <span className="mt-0.5"><ItemIcon state={it.state} /></span>

@@ -134,5 +134,5 @@ const promptLightReads = `Reading goes to the light model: to explore code, find
 
 // LightReads: the mode hands reading to claude_ask (a Claude lead of a supervisor mode with a light Claude tier).
 func LightReads(md claude.Mode) bool {
-	return md.Supervisor && !md.SafeGuard && md.LightModel != "" && backendOf(md.HeavyModel) != backendOpenCode && backendOf(md.LightModel) != backendOpenCode
+	return md.Supervisor && !md.SafeGuard && md.LightModel != "" && backendOf(md.HeavyModel) == backendClaude && backendOf(md.LightModel) == backendClaude
 }

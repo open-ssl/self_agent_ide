@@ -12,7 +12,7 @@ export function HandoverBlock({ text, meta }: { text: string; meta?: string }) {
         <button className="flex min-w-0 flex-1 items-center gap-1.5 text-left" onClick={() => setOpen((o) => !o)}>
           {open ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
           <FileInput className="h-3.5 w-3.5 shrink-0 text-primary" />
-          <span className="font-medium">Context carried over</span>
+          <span className="font-medium">Summary from the previous chat</span>
           {meta && <span className="truncate text-muted-foreground">{meta}</span>}
         </button>
         {open && <CopyPlanButton text={text} />}

@@ -74,7 +74,7 @@ export function Welcome() {
         </div>
 
         <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recent projects</span>
+          <span className="text-xs text-muted-foreground">Recent projects</span>
         </div>
         <div className="mb-2 flex items-center gap-2 rounded-md border border-input bg-background px-2.5">
           <Search className="h-3.5 w-3.5 text-muted-foreground" />

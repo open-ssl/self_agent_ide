@@ -37,6 +37,13 @@ func RunSelfServer(in io.Reader, out io.Writer) int {
 	ocRoot, ocModel := os.Getenv("SELF_IDE_OPENCODE_ROOT"), os.Getenv("SELF_IDE_OPENCODE_MODEL")
 	ocLight := os.Getenv("SELF_IDE_OPENCODE_LIGHT_MODEL")
 	ocReadOnly := os.Getenv("SELF_IDE_OPENCODE_READONLY") == "1"
+	guiModel, guiRoot, guiCfg := os.Getenv("SELF_IDE_GUI_RUN_MODEL"), os.Getenv("SELF_IDE_GUI_ROOT"), os.Getenv("SELF_IDE_GUI_MCP")
+	var guiTools []string
+	for _, t := range strings.Split(os.Getenv("SELF_IDE_GUI_TOOLS"), ",") {
+		if t = strings.TrimSpace(t); t != "" {
+			guiTools = append(guiTools, t)
+		}
+	}
 	clRoot, clAsk, clRun := os.Getenv("SELF_IDE_CLAUDE_ROOT"), os.Getenv("SELF_IDE_CLAUDE_ASK_MODEL"), os.Getenv("SELF_IDE_CLAUDE_RUN_MODEL")
 	// The output ladder is local only (Ollama → Apple); no cloud model ever sees tool output.
 	stages := serverStages(os.Getenv)
@@ -176,6 +183,16 @@ func RunSelfServer(in io.Reader, out io.Writer) int {
 					}},
 				})
 			}
+			if guiModel != "" && guiCfg != "" {
+				tools = append(tools, map[string]any{
+					"name":        "gui_run",
+					"description": "Do a computer/browser task through the GUI tools (screen or headless browser) on a fast light model (" + guiModel + "). Give the complete task: the URL or app, every step, what to report back. It returns the result and what it saw; use it for every screen/browser action instead of doing steps yourself.",
+					"inputSchema": map[string]any{"type": "object", "required": []string{"task"}, "properties": map[string]any{
+						"task":        map[string]any{"type": "string"},
+						"timeout_sec": map[string]any{"type": "number", "description": "Default 300, max 900"},
+					}},
+				})
+			}
 			tools = append(tools, claudeToolDefs(clRoot, clAsk, clRun)...)
 			reply(req.ID, map[string]any{"tools": tools})
 		case "tools/call":
@@ -208,6 +225,13 @@ func RunSelfServer(in io.Reader, out io.Writer) int {
 				text, isErr = runOpenCode(ocRoot, ocModel, p.Arguments.Task, false, min(t, 900*time.Second))
 			} else if ocRoot != "" && ocLight != "" && p.Name == "opencode_ask" {
 				text, isErr = runOpenCode(ocRoot, ocLight, p.Arguments.Task, true, 180*time.Second)
+			} else if guiModel != "" && guiCfg != "" && p.Name == "gui_run" {
+				t := time.Duration(p.Arguments.Timeout) * time.Second
+				if t <= 0 {
+					t = 300 * time.Second
+				}
+				ctx := WithWorkerMCP(context.Background(), guiCfg, guiTools)
+				text, isErr = RunClaude(ctx, guiRoot, guiModel, p.Arguments.Task, true, min(t, 900*time.Second))
 			} else if clRoot != "" && clRun != "" && p.Name == "claude_run" {
 				t := time.Duration(p.Arguments.Timeout) * time.Second
 				if t <= 0 {

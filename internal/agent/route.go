@@ -328,16 +328,17 @@ func (m *Manager) selfOptions(md claude.Mode, root string) workspaces.SelfOption
 		so.SmartBashRoot = root
 		so.AllowSmartBash = slices.Contains(md.AllowedTools, "Bash") || md.Unrestricted()
 	}
-	if md.GUI && guiAllowed(md) {
+	if (md.GUI || md.GUIDelegate != "") && guiAllowed(md) {
 		so.AllowGUI = true
-		so.GUIBackground = md.GUIView == "background"
+		so.GUIBackground = md.GUIView != "live"
+		so.GUIDelegateModel, so.GUIRoot = md.GUIDelegate, root
 	}
 	if m.settings != nil && m.settings.AppleEnabled() && !md.SafeGuard {
 		so.AskLocal = true
 		so.Apple = true
 	}
 	// An OpenCode lead runs its OpenCode tiers as native agents (opencode.Agents), not via the tools.
-	ocLead := backendOf(md.HeavyModel) == backendOpenCode
+	ocLead := backendOf(md.HeavyModel) != backendClaude
 	if md.OpenCodeModel != "" && !md.SafeGuard && !ocLead {
 		// Read-only modes get the mid model's review tool only, never opencode_run.
 		so.OpenCodeRoot, so.OpenCodeModel, so.OpenCodeReadOnly = root, md.OpenCodeModel, readOnlyMode(md)
@@ -356,7 +357,7 @@ func (m *Manager) selfOptions(md claude.Mode, root string) workspaces.SelfOption
 	}
 	// A Claude lead reads through the light tier too: claude_ask is a read-only light-model question (code, files,
 	// screenshots) so the heavy model's tokens go to reasoning and edits, not to looking things up.
-	if !ocLead && md.Supervisor && !md.SafeGuard && md.LightModel != "" && backendOf(md.LightModel) != backendOpenCode {
+	if !ocLead && md.Supervisor && !md.SafeGuard && md.LightModel != "" && backendOf(md.LightModel) == backendClaude {
 		so.ClaudeRoot = root
 		so.ClaudeAskModel = claude.ClaudeModel(md.LightModel)
 	}

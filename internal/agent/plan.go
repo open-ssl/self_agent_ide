@@ -432,7 +432,7 @@ func isPlanTrigger(text string) bool {
 }
 
 func isPlanFilePath(p string) bool {
-	return strings.Contains(p, "/.claude/plans/") && strings.HasSuffix(p, ".md")
+	return strings.Contains(filepath.ToSlash(p), "/.claude/plans/") && strings.HasSuffix(p, ".md")
 }
 
 // ---------- lead reply plan conversion ----------

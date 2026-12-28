@@ -17,6 +17,7 @@ import { PlansWindow } from '@/agent/PlansWindow'
 import { Button } from '@/components/ui/button'
 
 import { OPEN_KEY, loadReviewFilter, saveReviewFilter, selectSidebarChats, withOpenChat, type OpenEntry } from './selectSidebarChats'
+import { modKey } from '@/lib/platform'
 
 const COLLAPSE_KEY ='self_ide.hub.collapsed.v1'
 
@@ -195,7 +196,7 @@ export function AgentsHub() {
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey && !e.shiftKey && !e.altKey && e.code === 'KeyB' && useApp.getState().view === 'agents') {
+      if (modKey(e) && !e.shiftKey && !e.altKey && e.code === 'KeyB' && useApp.getState().view === 'agents') {
         e.preventDefault()
         setSideState((cur) => {
           const next = { ...cur, hidden: !cur.hidden }
@@ -377,7 +378,7 @@ export function AgentsHub() {
         const n = order.length
         const next = order[i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + n) % n]
         void select(next.root, next.id)
-      } else if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.code === 'KeyN' && useApp.getState().view === 'agents') {
+      } else if (modKey(e) && !e.altKey && !e.shiftKey && e.code === 'KeyN' && useApp.getState().view === 'agents') {
         const root = useApp.getState().hub.root
         if (!root) return
         e.preventDefault()
@@ -448,7 +449,7 @@ export function AgentsHub() {
                     <Plus className="h-4 w-4" strokeWidth={2.5} />
                   </button>
                   <button
-                    title="Close project (also in the IDE; chats are kept)"
+                    title="Close project"
                     className="rounded p-0.5 text-muted-foreground opacity-0 hover:bg-background hover:text-foreground group-hover:opacity-100"
                     onClick={(e) => (e.stopPropagation(), void removeRoot(project.root))}
                   >
@@ -538,7 +539,7 @@ export function AgentsHub() {
               <Plus className="h-3.5 w-3.5" /> Add project
             </button>
             <button
-              title="New chat in the current project (⌘N)"
+              title="New chat (⌘N)"
               aria-label="New chat"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
               disabled={!newChatRoot}
@@ -550,7 +551,7 @@ export function AgentsHub() {
               <MessageSquarePlus className="h-4 w-4" />
             </button>
             <button
-              title="Chat history (all chats of every project, including closed)"
+              title="History"
               aria-label="Chat history"
               className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-accent hover:text-foreground', historyOpen ? 'bg-accent text-foreground' : 'text-muted-foreground')}
               onClick={() => setHistoryOpen((v) => !v)}
@@ -558,7 +559,7 @@ export function AgentsHub() {
               <History className="h-4 w-4" />
             </button>
             <button
-              title="Dashboard: progress of every chat"
+              title="Dashboard"
               className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-accent hover:text-foreground', dashboard ? 'bg-primary text-primary-foreground hover:bg-primary' : 'text-muted-foreground')}
               onClick={() => setDashboard(!dashboard)}
             >
@@ -605,7 +606,7 @@ export function AgentsHub() {
           {historyOpen ? (
             // History: every chat of every project (closed and archived included), newest first.
             <div className="mb-2">
-              <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">History · {history.length}</div>
+              <div className="px-3 py-1 text-[11px] text-muted-foreground">History · {history.length}</div>
               {history.map(({ chat, project, workspace }) => (
                 <ChatRow
                   key={chat.id}
@@ -624,7 +625,7 @@ export function AgentsHub() {
           ) : null}
           {!historyOpen && grouping === 'chats' && active.length > 0 && (
             <div className="mb-2">
-              <div className="flex items-center gap-1.5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <div className="flex items-center gap-1.5 px-3 py-1 text-[11px] text-muted-foreground">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" />
                 Active · {active.length}
               </div>
@@ -637,7 +638,7 @@ export function AgentsHub() {
             // Chats only: every open chat, newest first, labelled with its project (and workspace).
             <>
             {flatChats.some(({ chat }) => !activeIds.has(chat.id)) && (
-              <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Awaiting</div>
+              <div className="px-3 py-1 text-[11px] text-muted-foreground">Awaiting</div>
             )}
             {flatChats.filter(({ chat }) => !activeIds.has(chat.id)).map(({ chat, project, workspace }) => (
               <ChatRow
@@ -657,7 +658,7 @@ export function AgentsHub() {
                 <div key="_rest">{items.map((g) => <div key={g.project.root}>{projectBlock(g)}</div>)}</div>
               ) : (
                 <div key={workspace.id} className="mb-1">
-                  <div className="flex cursor-default items-center gap-1.5 px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground hover:bg-accent/50" onClick={() => toggleCollapsed('ws:' + workspace.id)}>
+                  <div className="flex cursor-default items-center gap-1.5 px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent/50" onClick={() => toggleCollapsed('ws:' + workspace.id)}>
                     {collapsed['ws:' + workspace.id] ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                     <span className="h-2 w-2 rounded-full" style={{ background: workspace.color || 'hsl(var(--muted-foreground))' }} />
                     <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
@@ -692,23 +693,33 @@ export function AgentsHub() {
 
       <main className="relative flex min-w-0 flex-1 flex-col">
         {/* Plans window of the shown chat's project, below the agent header. */}
-        {space && hub.chatId && !dashboard && space.showPlans && <PlansWindow space={space} className="top-12" />}
+        {space && hub.chatId && !dashboard && space.showPlans && <PlansWindow space={space} className="top-10" />}
         {dashboard && projects.length ? (
-          <Dashboard groups={groups} grouping={grouping} onSelect={(r, id) => void select(r, id)} onNew={(r) => void newChat(r)} onClose={() => setDashboard(false)} />
+          <Dashboard groups={groups} grouping={grouping} onSelect={(r, id) => void select(r, id)} onNew={(r) => void newChat(r)} defaultRoot={newChatRoot} onClose={() => setDashboard(false)} />
         ) : space && hub.chatId ? (
-          <AgentPanel key={space.id} space={space} embedded />
+          <>
+            <AgentPanel key={space.id} space={space} embedded onCloseChat={() => closeChat(space.root, hub.chatId!)} />
+          </>
         ) : (
           projects.length ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-[13px] text-muted-foreground">
-              <div>Pick a chat on the left or start a new one with +</div>
+              <div>Pick a chat on the left or start a new one</div>
+              {newChatRoot && (
+                <button className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 hover:bg-accent hover:text-foreground" onClick={() => void newChat(newChatRoot)}>
+                  <MessageSquarePlus className="h-3.5 w-3.5" /> New chat
+                </button>
+              )}
               <button className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 hover:bg-accent hover:text-foreground" onClick={() => setDashboard(true)}>
                 <LayoutDashboard className="h-3.5 w-3.5" /> Open dashboard
+              </button>
+              <button className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 hover:bg-accent hover:text-foreground" onClick={() => { setHistoryOpen(true); setSide({ hidden: false }) }}>
+                <History className="h-3.5 w-3.5" /> Open history
               </button>
             </div>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6">
               <div className="text-[15px] font-medium">Pick a project to work with agents</div>
-              <div className="text-[12px] text-muted-foreground">Add one project, start a chat, then add another — they stay side by side in the list.</div>
+              <div className="text-[12px] text-muted-foreground">Add a project and start a chat.</div>
               <ProjectPicker recent={recent} spaces={spaces} added={roots} onPick={(r) => void addAndStart(r)} className="w-[440px]" />
             </div>
           )
@@ -823,12 +834,14 @@ function Dashboard({
   grouping,
   onSelect,
   onNew,
+  defaultRoot,
   onClose
 }: {
   groups: { project: Project; all: ChatSummary[]; chats: ChatSummary[] }[]
   grouping: 'workspaces' | 'chats'
   onSelect: (root: string, id: string) => void
   onNew: (root: string) => void
+  defaultRoot?: string
   onClose: () => void
 }) {
   const workspacesList = useWorkspaces()
@@ -898,7 +911,12 @@ function Dashboard({
       <div className="mb-4 flex items-center gap-2 text-lg font-semibold">
         <LayoutDashboard className="h-5 w-5" /> Dashboard
         <span className="ml-2 text-[12px] font-normal text-muted-foreground">open and running chats in every project</span>
-        <Button variant="ghost" size="icon" className="ml-auto" title="Close dashboard" onClick={onClose}>
+        {defaultRoot && (
+          <Button variant="outline" size="sm" className="ml-auto" title="New chat" onClick={() => onNew(defaultRoot)}>
+            <MessageSquarePlus className="h-4 w-4" /> New chat
+          </Button>
+        )}
+        <Button variant="ghost" size="icon" className={defaultRoot ? '' : 'ml-auto'} title="Close dashboard" onClick={onClose}>
           <X />
         </Button>
       </div>
@@ -917,12 +935,18 @@ function Dashboard({
           </Button>
         </div>
       ) : !totalChats ? (
-        <div className="text-[13px] text-muted-foreground">No chats yet. Start one with + in a project.</div>
+        <div className="text-[13px] text-muted-foreground">No chats yet. Start one with + in a project.
+          {defaultRoot && (
+            <Button variant="outline" size="sm" className="ml-3" onClick={() => onNew(defaultRoot)}>
+              <MessageSquarePlus className="h-4 w-4" /> New chat
+            </Button>
+          )}
+        </div>
       ) : null}
       {reviewOnly && load.state === 'ready' && totalChats > 0 && !unseen.length && <div className="text-[13px] text-muted-foreground">Nothing is ready for review.</div>}
       {unseen.length > 0 && (
         <section className="mb-5">
-          <div className="mb-2 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-primary">
+          <div className="mb-2 flex items-center gap-2 text-[12px] text-primary">
             <span className="h-2 w-2 rounded-full bg-primary" />
             Finished — not viewed
             <span className="font-normal normal-case text-muted-foreground">· {unseen.length}</span>
@@ -962,7 +986,7 @@ function Dashboard({
           {wsGroups.map(({ workspace, items }) => (
             <section key={workspace?.id ?? '_rest'}>
               {workspace && (
-                <div className="mb-2 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <div className="mb-2 flex items-center gap-2 text-[12px] text-muted-foreground">
                   <span className="h-2 w-2 rounded-full" style={{ background: workspace.color || 'hsl(var(--muted-foreground))' }} />
                   {workspace.name}
                   <span className="font-normal normal-case">· {items.length} {items.length === 1 ? 'project' : 'projects'}</span>
@@ -1016,7 +1040,7 @@ function ProgressRow({ chat, onClick, unseen: forced }: { chat: ChatSummary; onC
       <div className="flex items-center gap-2">
         <StatusDot status={chat.status} />
         <span className="min-w-0 flex-1 truncate font-medium">{chat.title || 'Untitled'}</span>
-        {unseen && <span className="shrink-0 rounded bg-primary/20 px-1.5 text-[10px] font-semibold uppercase text-primary" title="The agent finished; you have not opened the result yet">new</span>}
+        {unseen && <span className="shrink-0 rounded bg-primary/20 px-1.5 text-[10px] text-primary" title="Not opened yet">new</span>}
         <span className="shrink-0 text-[11px] text-muted-foreground">{elapsed ?? relTime(chat.updatedAt)}</span>
       </div>
       <div className={cn('mt-0.5 truncate pl-4 text-[12px]', running ? 'text-foreground/80' : 'text-muted-foreground')} title={chat.activity}>

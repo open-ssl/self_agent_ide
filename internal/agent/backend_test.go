@@ -182,3 +182,16 @@ func TestManualClaudePickIsKept(t *testing.T) {
 		t.Fatalf("%+v", turns)
 	}
 }
+
+func TestCodexBackend(t *testing.T) {
+	if backendOf("codex:gpt-5-codex") != backendCodex {
+		t.Fatal("backendOf")
+	}
+	b, lead := turnBackend(claude.Mode{HeavyModel: "codex:gpt-5"}, "sonnet")
+	if b != backendCodex || lead != "codex:gpt-5" {
+		t.Fatal(b, lead)
+	}
+	if b, _ := turnBackend(claude.Mode{HeavyModel: "opus"}, ""); b != backendClaude {
+		t.Fatal(b)
+	}
+}

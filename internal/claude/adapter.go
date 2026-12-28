@@ -31,6 +31,7 @@ type ProviderInfo struct {
 	Error         string  `json:"error,omitempty"`
 	LatestVersion *string `json:"latestVersion,omitempty"`
 	CheckedAt     int64   `json:"checkedAt"`
+	Binary        string  `json:"binary,omitempty"`
 }
 
 func ptr(s string) *string {

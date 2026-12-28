@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { Select } from '@/components/ui/select'
 import { askText, chooseOne } from '@/components/PromptHost'
+import { modKey } from '@/lib/platform'
 
 const LABEL: Record<string, string> = { M: 'M', A: 'A', D: 'D', R: 'R', '?': 'U', C: 'C' }
 
@@ -196,7 +197,7 @@ export function GitPanel({ space }: { space: Space }) {
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Commit Message"
           className="min-h-[72px] resize-y"
-          onKeyDown={(e) => e.key === 'Enter' && e.metaKey && (e.preventDefault(), commit())}
+          onKeyDown={(e) => e.key === 'Enter' && modKey(e) && (e.preventDefault(), commit())}
         />
         <div className="flex items-center gap-2">
           <Button onClick={commit} disabled={busy}>

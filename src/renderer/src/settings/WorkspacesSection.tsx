@@ -3,7 +3,7 @@ import { Copy, FolderPlus, Import, Plus, Trash2, X } from 'lucide-react'
 import type { AgentMode, ClaudeAccount, ConnectorStatus, Integration, IntegrationPolicy, McpSource, Workspace } from '@shared/types'
 import { api, cn, uid } from '@/lib/utils'
 import { useApp } from '@/store/app'
-import { useModels, useOpenCodeEntries } from '@/lib/models'
+import { useCodexModels, useModels, useOpenCodeEntries } from '@/lib/models'
 import { askConfirm, askText } from '@/components/PromptHost'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -154,6 +154,7 @@ function Accounts({ ws, update }: Props) {
   }, [ws.id, ws.secrets])
 
   // Readable name as the title, the CLI id and the canonical id as the second line.
+  const codexList = useCodexModels()
   const ocModels = useOpenCodeEntries().map((m) => ({ id: m.id, label: m.name, description: [m.id, m.canonical].filter(Boolean).join(' · ') }))
   const claudeModels = useModels((s) => s.list)
   const acc = accounts?.find((a) => a.id === (ws.claudeAccount ?? ''))
@@ -207,11 +208,11 @@ function Accounts({ ws, update }: Props) {
           {(['mid', 'light'] as const).map((tier) => {
             const backend = ws.models?.[tier === 'mid' ? 'midBackend' : 'lightBackend'] ?? 'claude'
             const key = tier === 'mid' ? 'midBackend' : 'lightBackend'
-            const list = backend === 'opencode' ? ocModels : claudeModels
+            const list = backend === 'opencode' ? ocModels : backend === 'codex' ? codexList.map((m) => ({ id: m.id, label: m.name ?? m.label ?? m.id, description: undefined })) : claudeModels
             return (
-              <Field key={tier} label={tier === 'mid' ? 'Mid tier' : 'Light tier'} hint={backend === 'opencode' ? 'Models reported by `opencode models`; key: OPENCODE_API_KEY (env or project .env)' : 'Empty = global default'}>
-                <Select value={backend} onChange={(v) => update({ models: { ...ws.models, [key]: v as 'claude' | 'opencode', [tier]: undefined } })} options={[{ value: 'claude', label: 'Claude' }, { value: 'opencode', label: 'OpenCode' }]} />
-                <Select className="mt-1.5" value={ws.models?.[tier] ?? ''} onChange={(v) => update({ models: { ...ws.models, [tier]: v || undefined } })} options={[{ value: '', label: backend === 'opencode' ? 'Not chosen' : 'Default' }, ...list.map((m) => ({ value: m.id, label: m.label, description: m.description }))]} />
+              <Field key={tier} label={tier === 'mid' ? 'Mid tier' : 'Light tier'} hint={backend === 'codex' ? 'Codex models (ChatGPT subscription; sign in with `codex login`)' : backend === 'opencode' ? 'Models reported by `opencode models`; key: OPENCODE_API_KEY (env or project .env)' : 'Empty = global default'}>
+                <Select value={backend} onChange={(v) => update({ models: { ...ws.models, [key]: v as 'claude' | 'opencode' | 'codex', [tier]: undefined } })} options={[{ value: 'claude', label: 'Claude' }, { value: 'opencode', label: 'OpenCode' }, { value: 'codex', label: 'Codex' }]} />
+                <Select className="mt-1.5" value={ws.models?.[tier] ?? ''} onChange={(v) => update({ models: { ...ws.models, [tier]: v || undefined } })} options={[{ value: '', label: backend === 'opencode' || backend === 'codex' ? 'Not chosen' : 'Default' }, ...list.map((m) => ({ value: m.id, label: m.label, description: m.description }))]} />
               </Field>
             )
           })}

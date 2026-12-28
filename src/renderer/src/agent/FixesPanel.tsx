@@ -34,18 +34,18 @@ export function FixesPanel({ chat }: { chat: Chat }) {
   return (
     <div className="shrink-0 border-b border-border bg-panel/80 px-3 py-2">
       <div className="flex items-center gap-2">
-        <Tip content={hidden ? 'Показать правки' : 'Скрыть правки'} side="top">
+        <Tip content={hidden ? 'Show fixes' : 'Hide fixes'} side="top">
           <button onClick={() => setHidden((h) => !h)} className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground" aria-expanded={!hidden}>
             {hidden ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
             <ListChecks className="h-3.5 w-3.5" />
-            <span className="text-[11px] font-semibold uppercase tracking-wide">Правки</span>
+            <span className="text-[11px] font-semibold">Fixes</span>
           </button>
         </Tip>
-        <span className="text-[11px] text-muted-foreground">открыто {open} · всего {fixes.length}</span>
+        <span className="text-[11px] text-muted-foreground">{open} open · {fixes.length} total</span>
         {chat.status === 'running' && chat.phase === 'checking corrections' && (
           <span className="flex items-center gap-1 text-[11px] text-primary">
             <Loader2 className="h-3 w-3 animate-spin" />
-            проверяю, какие правки выполнены…
+            Checking which fixes are done…
           </span>
         )}
         <div className="ml-auto flex items-center gap-1 text-[11px]">
@@ -55,16 +55,16 @@ export function FixesPanel({ chat }: { chat: Chat }) {
             onClick={() => setFilter(f)}
             className={cn('rounded px-1.5 py-0.5', filter === f ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground')}
           >
-            {{ open: 'открытые', done: 'закрытые', all: 'все' }[f]}
+            {{ open: 'Open', done: 'Done', all: 'All' }[f]}
           </button>
         ))}
         </div>
-        <Tip content="Очистить все правки" side="top">
+        <Tip content="Clear all" side="top">
           <button onClick={() => void run(api.agent.deleteFix(chat.id, ''))} className="flex h-7 items-center rounded-md px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground">
             <Trash2 className="h-3.5 w-3.5" />
           </button>
         </Tip>
-        <Tip content={chat.fixAuto ? 'Авто-правки: агент закрывает все правки без вопросов · нажмите, чтобы остановить' : 'Закрыть все открытые правки без переспрашивания'} side="top">
+        <Tip content={chat.fixAuto ? 'Auto-fix: the agent closes all fixes without asking. Click to stop.' : 'Close all open fixes without asking.'} side="top">
           <button
             disabled={open === 0 && !chat.fixAuto}
             onClick={() => void toggleAuto()}
@@ -84,14 +84,14 @@ export function FixesPanel({ chat }: { chat: Chat }) {
         <ul className="mt-1.5 max-h-40 space-y-1 overflow-y-auto">
           {shown.map((f) => (
             <li key={f.id} className="group flex items-start gap-1.5 text-[12.5px]">
-              <button title={f.done ? 'Отметить открытой' : 'Отметить выполненной'} onClick={() => void run(api.agent.setFixDone(chat.id, f.id, !f.done))} className="mt-0.5 shrink-0">
+              <button title={f.done ? 'Mark open' : 'Mark done'} onClick={() => void run(api.agent.setFixDone(chat.id, f.id, !f.done))} className="mt-0.5 shrink-0">
                 {f.done ? <CircleCheck className="h-3.5 w-3.5 text-primary" /> : <Circle className="h-3.5 w-3.5 text-muted-foreground hover:text-primary" />}
               </button>
               <span className={cn('min-w-0 flex-1', f.done && 'text-muted-foreground')}>
                 {f.text}
                 {f.done && f.report && <span className="block text-[11px] text-muted-foreground">{f.report}</span>}
               </span>
-              <button title="Удалить правку" onClick={() => void run(api.agent.deleteFix(chat.id, f.id))} className="mt-0.5 shrink-0 text-muted-foreground opacity-0 hover:text-foreground group-hover:opacity-100">
+              <button title="Delete fix" onClick={() => void run(api.agent.deleteFix(chat.id, f.id))} className="mt-0.5 shrink-0 text-muted-foreground opacity-0 hover:text-foreground group-hover:opacity-100">
                 <X className="h-3.5 w-3.5" />
               </button>
             </li>

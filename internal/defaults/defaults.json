@@ -34,7 +34,12 @@
       "smallModel": "haiku",
       "ollamaUrl": "http://localhost:11434",
       "ollamaModel": "",
-      "preferOllama": false
+      "preferOllama": false,
+      "showLimits": {
+        "claude": true,
+        "opencode": false,
+        "codex": true
+      }
     },
     "roles": {
       "supervisor": {
@@ -381,8 +386,9 @@
       "supervisor": false,
       "gui": true,
       "guiView": "background",
-      "primary": "mid",
+      "primary": "light",
       "efforts": {
+        "light": "low",
         "mid": "medium"
       },
       "prefix": "",

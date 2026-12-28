@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
-	"time"
 )
 
 // sandboxes remembers which processes this server started and the temp dir each one lives in.
@@ -25,11 +23,11 @@ var configFiles = []string{"settings.json", "modes.json", "commands.json", "keym
 // IDE and its helpers, never the MCP server's own group.
 func newCommand(name string, args ...string) *exec.Cmd {
 	cmd := exec.Command(name, args...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	setProcessGroup(cmd)
 	return cmd
 }
 
-// userHome is the real home directory (HOME env wins, as on any Unix).
+// userHome is the real home directory (HOME env wins, else os.UserHomeDir: USERPROFILE on Windows).
 func userHome() (string, error) {
 	if h := os.Getenv("HOME"); h != "" {
 		return h, nil
@@ -304,25 +302,6 @@ func actionCloseIDE(pid int) (string, error) {
 		return "", fmt.Errorf("cannot remove %s: %v", dir, err)
 	}
 	return fmt.Sprintf("pid=%d closed, sandbox %s removed", pid, dir), nil
-}
-
-// killProcess terminates the process and its group, waiting up to two seconds before SIGKILL.
-func killProcess(pid int) {
-	p, err := os.FindProcess(pid)
-	if err != nil {
-		return
-	}
-	_ = syscall.Kill(-pid, syscall.SIGTERM) // the group: helpers die with the IDE
-	_ = p.Signal(syscall.SIGTERM)
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if syscall.Kill(pid, 0) != nil {
-			return
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	_ = syscall.Kill(-pid, syscall.SIGKILL)
-	_ = p.Signal(syscall.SIGKILL)
 }
 
 // firstLines keeps the first n lines of command output.

@@ -173,11 +173,11 @@ export function PlanActions({ spaceId, itemId, text, path, onAnswered }: { space
     <div className="space-y-2">
       <div className="text-[13px] font-semibold">Accept this plan?</div>
       <div className="flex gap-2">
-        <Button className="flex-1" variant="outline" onClick={() => decide('accept')} title="Make it the current plan (pinned above the chat) and switch to Code mode">
+        <Button className="flex-1" variant="outline" onClick={() => decide('accept')} title="Pin this plan and switch to Code mode.">
           Accept plan
         </Button>
-        <Button className="flex-1" onClick={() => decide('auto')} title="Accept and let the agent work through it automatically">
-          <Rocket className="h-4 w-4" /> Accept &amp; run auto
+        <Button className="flex-1" onClick={() => decide('auto')} title="Accept and let the agent run it.">
+          <Rocket className="h-4 w-4" /> Accept &amp; run
         </Button>
       </div>
       <div
@@ -230,10 +230,10 @@ export function PlanActions({ spaceId, itemId, text, path, onAnswered }: { space
               e.preventDefault()
               void addFiles(files)
             }}
-            placeholder="What to do instead (images can be pasted)"
+            placeholder="Suggest changes…"
             className="min-h-[36px] w-full resize-none bg-transparent px-2 py-2 text-[13px] outline-none placeholder:text-muted-foreground"
           />
-          <button title="Attach images or files" className="mb-1.5 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => fileInput.current?.click()}>
+          <button title="Attach files" className="mb-1.5 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => fileInput.current?.click()}>
             <Paperclip className="h-4 w-4" />
           </button>
           <button

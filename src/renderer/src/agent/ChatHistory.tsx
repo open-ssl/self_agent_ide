@@ -253,7 +253,7 @@ export function ChatHistory({
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
                       <button
-                        title="Delete permanently"
+                        title="Delete chat"
                         className="rounded p-0.5 text-muted-foreground opacity-0 hover:bg-background hover:text-foreground group-hover:opacity-100"
                         onClick={(e) => (e.stopPropagation(), onDelete(c))}
                       >

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isMac } from '@/lib/platform'
 import { AlertTriangle, Check, Mail, RefreshCw, User } from 'lucide-react'
 import type { ProviderUsage, RateLimitWindow, UsageInfo } from '@shared/types'
 import { api, cn } from '@/lib/utils'
@@ -77,7 +78,8 @@ function OcCard({ u }: { u?: ProviderUsage }) {
 export function UsagePopover() {
   const { setOverlay } = useApp()
   const [info, setInfo] = useState<UsageInfo | null>(null)
-  const [open, setOpen] = useState<'claude' | 'opencode' | null>(null)
+  const [open, setOpen] = useState<'claude' | 'opencode' | 'codex' | null>(null)
+  const [cx, setCx] = useState<{ installed?: boolean; loggedIn?: boolean } | null>(null)
   const [pinned, setPinned] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -119,7 +121,8 @@ export function UsagePopover() {
 
   const showClaude = useApp((st) => st.settings?.providers.showLimits?.claude) !== false
   const showOC = useApp((st) => st.settings?.providers.showLimits?.opencode) === true
-  const ocQuota = others.find((u) => u.id === 'opencode')?.quota
+  const showCodex = useApp((st) => st.settings?.providers.showLimits?.codex) !== false
+  const ocQuota =others.find((u) => u.id === 'opencode')?.quota
   const ocPcts = [ocQuota?.rolling, ocQuota?.weekly, ocQuota?.monthly].map((w) => pctOf(ocWin(w)))
   const ocWorst = Math.max(0, ...ocPcts.map((x) => x ?? 0))
   // The OpenCode gauge is kept fresh in the background while it is switched on.
@@ -129,11 +132,13 @@ export function UsagePopover() {
     const t = setInterval(() => void loadOthers(), 5 * 60_000)
     return () => clearInterval(t)
   }, [showOC, loadOthers])
-  const show = (which: 'claude' | 'opencode') => {
+  const loadCodex = () => api.providers.list(root).then((l) => setCx(l.find((p) => p.id === 'codex') ?? null), () => {})
+  const show = (which: 'claude' | 'opencode' | 'codex') => {
     if (hideT.current) clearTimeout(hideT.current)
     if (pinned && open !== which) return
     setOpen(which)
-    if (which === 'opencode') void loadOthers()
+    if (which === 'codex') void loadCodex()
+    else if (which === 'opencode') void loadOthers()
     // Opening the card re-reads the limits (free: no model call), at most once a minute.
     else if (!busy && Date.now() - lastRefresh.current > 60_000) void refresh()
   }
@@ -141,7 +146,7 @@ export function UsagePopover() {
     if (pinned) return
     hideT.current = setTimeout(() => setOpen(null), 200)
   }
-  const toggle = (which: 'claude' | 'opencode') => {
+  const toggle = (which: 'claude' | 'opencode' | 'codex') => {
     const pin = !(pinned && open === which)
     setPinned(pin)
     setOpen(pin ? which : null)
@@ -186,8 +191,12 @@ export function UsagePopover() {
           {ocQuota ? ocPcts.map((x) => (x === null ? '—' : `${x}%`)).join(' · ') : 'Usage'}
         </button>
       )}
+      {showCodex && <button className="flex items-center gap-1 hover:text-foreground" title="Codex status. Hide it in Settings → Providers → Show limits in the status bar" onMouseEnter={() => show('codex')} onClick={() => toggle('codex')}>
+        <span>{isMac ? '⌘' : 'Ctrl'} Codex</span>
+      </button>}
       {showClaude && <button
         className={cn('flex items-center gap-1 hover:text-foreground', worst > 85 ? 'text-destructive' : worst > 60 ? 'text-warning' : '')}
+        title="Claude usage. Choose which limits to show in Settings → Providers → Show limits in the status bar"
         onMouseEnter={() => show('claude')}
         onClick={() => toggle('claude')}
       >
@@ -198,7 +207,12 @@ export function UsagePopover() {
         <>
           {pinned && <div className="fixed inset-0 z-40" onClick={close} />}
           <div onMouseEnter={() => hideT.current && clearTimeout(hideT.current)} className="absolute bottom-6 right-0 z-50 w-[320px] max-w-[calc(100vw-16px)] rounded-lg border border-border bg-panel p-3 text-[12px] text-foreground shadow-2xl">
-            {open === 'opencode' ? (
+            {open === 'codex' ? (
+              <>
+                <div className="mb-2 text-[13px] font-semibold">Codex</div>
+                <div className="text-muted-foreground">{!cx?.installed ? 'Not installed' : !cx.loggedIn ? 'Not signed in' : 'Signed in with ChatGPT'}</div>
+              </>
+            ) : open === 'opencode' ? (
               <OcCard u={others.find((u) => u.id === 'opencode')} />
             ) : (
             <>
@@ -230,14 +244,14 @@ export function UsagePopover() {
               </div>
             )}
             {stale && !error && (
-              <div className="mt-2 text-[11px] text-warning">Showing cached limits — refresh failed.</div>
+              <div className="mt-2 text-[11px] text-warning">Showing cached limits.</div>
             )}
             </>
             )}
             <div className="mt-3 flex items-center gap-1.5 border-t border-border pt-2 text-[11px]">
               <span className={link} onClick={() => void api.app.openExternal(open === 'opencode' ? 'https://opencode.ai/workspace' : 'https://claude.ai/settings/usage')}>Usage</span>
               <span className="text-muted-foreground">·</span>
-              <span className={cn(link, 'flex items-center gap-1')} onClick={() => !busy && void (open === 'opencode' ? refreshOc() : refresh())}>
+              <span className={cn(link, 'flex items-center gap-1')} onClick={() => !busy && void (open === 'codex' ? loadCodex() : open === 'opencode' ? refreshOc() : refresh())}>
                 {busy && <RefreshCw className="h-3 w-3 animate-spin" />}Refresh
               </span>
               <span className="text-muted-foreground">·</span>

@@ -1,4 +1,5 @@
 import type { GitFileStatus } from '@shared/types'
+import { toPosix } from '@/lib/paths'
 
 export type ChangeKind = 'modified' | 'added' | 'deleted' | 'unversioned' | 'renamed'
 
@@ -29,7 +30,7 @@ export function toChange(f: GitFileStatus): ChangeFile {
 export function buildTree(groupId: string, files: ChangeFile[]): TreeNode[] {
   const root: TreeNode = { id: groupId, name: '', children: [], paths: [] }
   for (const f of [...files].sort((a, b) => a.path.localeCompare(b.path))) {
-    const parts = f.path.split('/')
+    const parts = toPosix(f.path).split('/')
     let node = root
     node.paths.push(f.path)
     for (let i = 0; i < parts.length - 1; i++) {

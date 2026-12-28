@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { modKey } from '@/lib/platform'
 
 type Highlights = { set(name: string, h: unknown): void; delete(name: string): void }
 type HighlightCtor = new (...ranges: Range[]) => unknown
@@ -77,7 +78,7 @@ export function FindBar({ scope, target }: { scope: RefObject<HTMLElement>; targ
     const el = scope.current
     if (!el) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'f') {
+      if (modKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
         e.preventDefault()
         e.stopPropagation()
         const sel = window.getSelection()?.toString().trim()

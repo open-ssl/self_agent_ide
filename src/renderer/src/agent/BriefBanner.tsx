@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileText, X } from 'lucide-react'
 import type { AgentMode, Chat } from '@shared/types'
-import { BRIEF_PROMPT, briefSavings, shouldOfferBrief } from '@shared/context'
+import { BRIEF_MIN_TOKENS, BRIEF_PROMPT, briefSavings, shouldOfferBrief } from '@shared/context'
 import { Button } from '@/components/ui/button'
 import { api, errMsg, fmtTokens } from '@/lib/utils'
 import { useApp } from '@/store/app'
@@ -67,14 +67,18 @@ export function BriefBanner({ chat, mode, projectRoot, running }: { chat: Chat |
   }, [mode?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!offer || offer.chatId !== chat?.id) return null
+  // The offer was made at the mode switch; show it only while there is still something to summarize
+  // (the context may have been reset or compacted since).
+  const savings = briefSavings(used, sys)
+  if (used <= BRIEF_MIN_TOKENS || savings < 5_000) return null
   return (
     <div className="mb-1.5 flex items-center gap-2 rounded-md border border-border bg-panel px-2.5 py-1.5 text-[12px]">
       <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1">
-        Compress the exploration into a briefing before coding (frees ~{fmtTokens(briefSavings(used, sys))} tokens)
+        Summarize before coding to free ~{fmtTokens(savings)} tokens
       </span>
       <Button size="sm" disabled={busy || running} onClick={() => void run(offer.chatId, offer.fromMode)}>
-        {busy ? 'Writing briefing…' : 'Compress'}
+        {busy ? 'Summarizing…' : 'Summarize'}
       </Button>
       <Button variant="ghost" size="icon" title="Dismiss" disabled={busy} onClick={() => setOffer(null)}>
         <X />

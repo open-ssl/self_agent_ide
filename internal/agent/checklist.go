@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"selfide/internal/claude"
+	"selfide/internal/shell"
 	"selfide/internal/workspaces"
 )
 
@@ -258,7 +259,7 @@ func checkCLI(c string, env []string) (bool, string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", c)
+	cmd := shell.Command(ctx, "", nil, c)
 	cmd.Env = append(os.Environ(), env...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -281,7 +282,7 @@ func (m *Manager) startChecklist(c *Chat, req SendRequest, cmd command, text str
 	if len(cmd.Steps) == 0 {
 		return errors.New("Checklist command /" + cmd.Name + " has no steps")
 	}
-	if b, _ := turnBackend(mode, ""); b == backendOpenCode {
+	if b, _ := turnBackend(mode, ""); b != backendClaude {
 		return errors.New("Checklist command /" + cmd.Name + " needs a Claude lead model: this mode is led by an OpenCode model")
 	}
 	ws := m.workspace(req.ProjectRoot)

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as DM from '@radix-ui/react-dropdown-menu'
 import { Activity, AtSign, BarChart3, Bell, BookOpen, Bot, Box, Brain, Bug, Calendar, Check, ChevronDown, Clock, Cloud, Code2, Coffee, Compass, Cpu, Database, Dumbbell, Eye, FileCode, FileSearch, FileText, Flag, FlaskConical, Folder, Gauge, GitBranch, GitMerge, GitPullRequest, Globe, Hammer, Hand, Heart, KeyRound, Layers, LayoutGrid, Lightbulb, ListChecks, Lock, Mail, Map, MessageCircleQuestion, MessageSquare, Package, Paintbrush, Palette, Paperclip, Pencil, PenLine, Pin, Plus, Rocket, Scissors, ScrollText, Search, Server, Settings2, ShieldAlert, ShieldCheck, Slash, Smartphone, Sparkles, SquareTerminal, Star, Target, TestTube2, TextSelect, Wand2, Wrench, Zap } from 'lucide-react'
-import { isDeepSeek, modelList, useModels } from '@/lib/models'
+import { codexModels, isDeepSeek, modelList, useCodexModels, useModels } from '@/lib/models'
 import type { AgentMode, Chat, ChatOverrides, ModelTier, RouteInfo } from '@shared/types'
 import { api, cn, fmtTokens } from '@/lib/utils'
 import { useApp } from '@/store/app'
@@ -38,7 +38,7 @@ export function saveOverrides(chatId: string | null, o: ChatOverrides) {
 }
 
 const rawLabel = (id: string) =>
-  id.startsWith('opencode:') ? id.slice(9).replace(/^ollama\//, 'Ollama · ').replace(/^opencode\//, 'OpenCode Zen · ') : (modelList().find((m) => m.id === id)?.label.replace(' (latest)', '') ?? id)
+  id.startsWith('codex:') ? `Codex · ${codexModels().find((m) => m.id === id)?.name ?? id.slice(6)}` : id.startsWith('opencode:') ? id.slice(9).replace(/^ollama\//, 'Ollama · ').replace(/^opencode\//, 'OpenCode Zen · ') : (modelList().find((m) => m.id === id)?.label.replace(' (latest)', '') ?? id)
 /** The model a tier falls back to when the mode leaves it empty: the global setting from General. */
 const tierDefault = (tier: ModelTier) => {
   const p = useApp.getState().settings?.providers
@@ -242,6 +242,7 @@ export function ModeModelsChip({ mode }: { mode: AgentMode | undefined }) {
 
 export function ModelChip({ mode, overrides, onChange, route }: { mode: AgentMode | undefined; overrides: ChatOverrides; onChange(o: ChatOverrides): void; route?: RouteInfo }) {
   useModels((s) => s.list) // re-render when the subscription's list arrives
+  const codex = useCodexModels()
   // Auto picks model and effort per message: the chat's route is the last turn, not the next one,
   // so only a chat override names a model here. Everything else is "Auto" (Settings → Agent Modes).
   const routed = mode?.routing === 'auto' && !overrides.model
@@ -273,6 +274,12 @@ export function ModelChip({ mode, overrides, onChange, route }: { mode: AgentMod
                 <div>{m.label}</div>
                 {m.description && <div className="truncate text-[11px] text-muted-foreground">{m.description}</div>}
               </div>
+              <Check className={cn(overrides.model !== m.id && 'invisible')} />
+            </DM.Item>
+          ))}
+          {codex.map((m) => (
+            <DM.Item key={m.id} className={itemCls} onSelect={() => onChange({ ...overrides, model: m.id })}>
+              <div className="min-w-0 flex-1">Codex · {m.name ?? m.label}</div>
               <Check className={cn(overrides.model !== m.id && 'invisible')} />
             </DM.Item>
           ))}

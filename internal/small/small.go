@@ -9,24 +9,12 @@ import (
 	"path/filepath"
 	"regexp"
 	"selfide/internal/toolout"
-	"strconv"
 	"strings"
-	"syscall"
 	"time"
 	"unicode"
 
 	"selfide/internal/claude"
 )
-
-// AppleSupported: macOS 26 = Darwin 25 (Foundation Models).
-func AppleSupported() bool {
-	rel, err := syscall.Sysctl("kern.osrelease")
-	if err != nil {
-		return false
-	}
-	major, _ := strconv.Atoi(strings.Split(rel, ".")[0])
-	return major >= 25
-}
 
 func helperPath() string {
 	exe, _ := os.Executable()

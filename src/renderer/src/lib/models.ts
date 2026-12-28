@@ -49,8 +49,10 @@ interface Catalog {
   info: Record<string, ModelPrice>
   /** OpenCode models with their names and canonical ids. */
   openCode: OpenCodeEntry[]
+  /** Codex models ('codex:<model>'). */
+  codex: ModelOption[]
 }
-const useCatalog = create<Catalog>(() => ({ info: {}, openCode: [] }))
+const useCatalog = create<Catalog>(() => ({ info: {}, openCode: [], codex: [] }))
 // In-flight guard only; a result is never cached forever. Empty or failed lists are re-requested
 // (backend caches good lists itself), and every reload trigger forces a fresh request.
 let loading = false
@@ -90,7 +92,11 @@ function loadCatalog() {
     },
     () => undefined
   )
-  void Promise.all([info, oc]).finally(() => {
+  const cx = api.providers.models('codex').then(
+    (l) => { if (l?.length) useCatalog.setState({ codex: l }) },
+    () => undefined
+  )
+  void Promise.all([info, oc, cx]).finally(() => {
     loading = false
     const st2 = useCatalog.getState()
     if (st2.openCode.length && Object.keys(st2.info).length) lastOk = Date.now()
@@ -109,6 +115,16 @@ export function useOpenCodeEntries(): OpenCodeEntry[] {
   const prefix = show === 'go' ? 'opencode-go/' : 'opencode/'
   return list.filter((m) => m.id.startsWith(prefix))
 }
+
+/** Codex models ({id:'codex:<model>', name}); for pickers. */
+export function useCodexModels(): ModelOption[] {
+  const list = useCatalog((s) => s.codex)
+  loadCatalog()
+  return list
+}
+
+/** Non-hook getter of the loaded Codex models. */
+export const codexModels = (): ModelOption[] => useCatalog.getState().codex
 
 /** OpenCode model ids as the backend reports them ("provider/model"). */
 export function useOpenCodeModels(): string[] {
@@ -147,6 +163,7 @@ export function useModelOptions(withOpenCode = false): PickOption[] {
   const list = useModels((s) => s.list)
   const info = useCatalog((s) => s.info)
   const openCode = useOpenCodeEntries()
+  const codexList = useCatalog((s) => s.codex)
   const claude = list.map((m) => {
     const extra = [priceText(info[claudeKey(m)]), m.description].filter(Boolean).join(' · ')
     return { group: 'Claude', value: m.id, label: `Claude · ${m.label.replace(' (latest)', '')}${extra ? ` — ${extra}` : ''}` }
@@ -162,13 +179,14 @@ export function useModelOptions(withOpenCode = false): PickOption[] {
     const extra = [m.canonical, priceText(info[m.id]), 'via OpenCode'].filter(Boolean).join(' · ')
     return { group: 'OpenCode', value: `opencode:${m.id}`, label: `${OC_PROVIDERS[prov] ?? (prov || 'OpenCode')} · ${m.name} — ${extra}` }
   })
-  return [...claude, ...oc]
+  const cx = codexList.map((m) => ({ group: 'Codex', value: m.id, label: `Codex · ${m.name ?? m.label ?? m.id} — via Codex (ChatGPT)` }))
+  return [...claude, ...oc, ...cx]
 }
 
 /** A model id typed by hand: "provider/model" is an OpenCode model, anything else a Claude id. */
 export function customModelValue(typed: string): string {
   const t = typed.trim()
-  return t.includes('/') && !t.startsWith('opencode:') ? `opencode:${t}` : t
+  return t.includes('/') && !t.startsWith('opencode:') && !t.startsWith('codex:') ? `opencode:${t}` : t
 }
 
 /** DeepSeek models (via OpenCode) reason by default; the IDE keeps thinking off unless it is switched on. */

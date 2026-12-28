@@ -1,7 +1,6 @@
 package workspaces
 
 import (
-	"strconv"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -13,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +25,7 @@ const (
 	OpenCodeAskTool = "mcp__" + SelfServer + "__opencode_ask"
 	AskLocalTool    = "mcp__" + SelfServer + "__ask_local"
 	OpenCodeRunTool = "mcp__" + SelfServer + "__opencode_run"
+	GUIRunTool      = "mcp__" + SelfServer + "__gui_run"
 	// OpenCodeReviewTool: read-only review / analysis by the OpenCode mid model.
 	OpenCodeReviewTool = "mcp__" + SelfServer + "__opencode_review"
 	// ClaudeAskTool / ClaudeRunTool: Claude Code tiers for OpenCode-led turns.
@@ -34,10 +35,10 @@ const (
 	OpenCodeKeyEnv = "OPENCODE_API_KEY"
 )
 
-// OpenCodeKeyAccount: the Keychain entry of the key saved in Settings → Providers.
+// OpenCodeKeyAccount: the credential-store entry of the key saved in Settings → Providers.
 const OpenCodeKeyAccount = "_global"
 
-// OpenCodeKey: OPENCODE_API_KEY from the environment, else the Keychain (Settings → Providers),
+// OpenCodeKey: OPENCODE_API_KEY from the environment, else the OS credential store (Keychain / Credential Manager; Settings → Providers),
 // else the project's .env file. source names where it came from ("" = not set).
 func OpenCodeKey(root string) (key, source string) {
 	if k := os.Getenv(OpenCodeKeyEnv); k != "" {
@@ -330,8 +331,8 @@ func RunClaudeProgress(parent context.Context, root, model, task string, readOnl
 // RunClaudeLimited: RunClaudeProgress with the same hard limits as RunOpenCodeLimited. At maxCalls
 // tool calls (> 0) or when the time runs out the run is stopped and what it had said so far comes
 // back as a partial result (partial=true).
-// ClaudeOpts: per-agent settings of one run: the CLI's --effort ('' = its default) and the built-in
-// tools ('' = the harness default; write tools are dropped when readOnly).
+// ClaudeOpts: per-agent settings of one run: the CLI's --effort (” = its default) and the built-in
+// tools (” = the harness default; write tools are dropped when readOnly).
 type ClaudeOpts struct {
 	Effort string
 	Tools  []string
@@ -347,7 +348,7 @@ func RunClaudeLimited(parent context.Context, root, model, task string, readOnly
 	if strings.TrimSpace(task) == "" {
 		return "task is required", true, false
 	}
-	if model == "" || strings.HasPrefix(model, "opencode:") {
+	if model == "" || strings.HasPrefix(model, "opencode:") || strings.HasPrefix(model, "codex:") {
 		return "no Claude model configured for this tool", true, false
 	}
 	bin, err := exec.LookPath("claude")

@@ -109,7 +109,7 @@ export function QuestionsCard({ item, spaceId }: { item: ToolItem; spaceId: stri
         <button title={collapsed ? 'Expand' : 'Collapse'} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => setCollapsed(!collapsed)}>
           {collapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
         </button>
-        <button title="Dismiss (answer in your own words instead)" className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => setDismissed(true)}>
+        <button title="Dismiss" className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => setDismissed(true)}>
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -162,7 +162,7 @@ export function QuestionsCard({ item, spaceId }: { item: ToolItem; spaceId: stri
             <span className="text-muted-foreground">
               {done}/{questions.length}
             </span>
-            Submit answers
+            Send
           </button>
         </div>
       )}

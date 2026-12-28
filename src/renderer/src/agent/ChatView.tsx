@@ -8,7 +8,7 @@ import { EvidenceReport, TestHookBadge } from "./EvidenceReport";
 import { parseEvidence, parseTestHook } from "@shared/evidence";
 import { planVersions, type PlanVersion } from "@/store/plans";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowDown,
@@ -36,6 +36,7 @@ import { useApp } from "@/store/app";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Markdown } from "./Markdown";
+import { CollapsedProse } from "./CollapsedProse";
 import { PlanCard, QuestionsCard } from "./QuestionsCard";
 import {
   agentStats,
@@ -827,6 +828,59 @@ export function ChatView({
     return i;
   }, [chat.items, showAll]);
   const shown = from > 0 ? chat.items.slice(from) : chat.items;
+  // Plan turns: the user message was sent in plan mode, or the turn produced a plan version.
+  const planTurn = useMemo(() => {
+    const ids = new Set<string>();
+    let start = 0;
+    const flush = (end: number) => {
+      const turn = chat.items.slice(start, end);
+      const isPlan =
+        !!chat.plan &&
+        turn.some(
+          (x) => (x.kind === "user" && x.modeId === "plan") || plans.byId.has(x.id),
+        );
+      if (isPlan) turn.forEach((x) => ids.add(x.id));
+    };
+    chat.items.forEach((x, i) => {
+      if (x.kind === "user" && i > start) {
+        flush(i);
+        start = i;
+      }
+    });
+    flush(chat.items.length);
+    return ids;
+  }, [chat.items, chat.plan, plans]);
+  const planCount = chat.plan?.items?.length ?? 0;
+  // Tool noise in plan turns: consecutive plain tool calls go into one closed details block.
+  const noise = useMemo(() => {
+    const heads = new Map<string, ToolItem[]>();
+    const skip = new Set<string>();
+    let run: ToolItem[] | null = null;
+    for (const it of shown) {
+      const plain =
+        it.kind === "tool" &&
+        planTurn.has(it.id) &&
+        !(it.parentId && ids.has(it.parentId)) &&
+        !plans.byId.has(it.id) &&
+        it.name !== "AskUserQuestion";
+      if (plain) {
+        if (!run) {
+          run = [];
+          heads.set(it.id, run);
+        } else skip.add(it.id);
+        run.push(it as ToolItem);
+      } else if (!(it.kind === "tool" && it.parentId && ids.has(it.parentId))) run = null;
+    }
+    return { heads, skip };
+  }, [shown, planTurn, plans, ids]);
+  const restoreScroll = useRef<{ h: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const r = restoreScroll.current;
+    if (!el || !r) return;
+    restoreScroll.current = null;
+    el.scrollTop = r.top + (el.scrollHeight - r.h);
+  }, [showAll]);
 
   useEffect(() => {
     const el = ref.current;
@@ -845,6 +899,30 @@ export function ChatView({
     // Only new output moves the view; resizes (e.g. the composer growing while typing) never do.
     follow();
   }, [chat.items]);
+
+  // The composer growing/shrinking resizes this container: keep the bottom when following,
+  // otherwise keep scrollTop exactly where the user left it.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let h = el.clientHeight;
+    let top = el.scrollTop;
+    const onScroll = () => {
+      top = el.scrollTop;
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    const ro = new ResizeObserver(() => {
+      if (el.clientHeight === h) return;
+      h = el.clientHeight;
+      if (stick.current) el.scrollTop = el.scrollHeight;
+      else el.scrollTop = top;
+    });
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      ro.disconnect();
+    };
+  }, []);
 
   /**
    * Step between the user's own messages from where the view is now. "Current" is the last of
@@ -927,7 +1005,14 @@ export function ChatView({
         )}
         {from > 0 && (
           <button
-            onClick={() => setShowAll(true)}
+            onClick={() => {
+              // Keep the view where it is: older messages appear above, the user scrolls up by hand.
+              const el = ref.current;
+              if (el) restoreScroll.current = { h: el.scrollHeight, top: el.scrollTop };
+              stick.current = false;
+              pinUntil.current = 0;
+              setShowAll(true);
+            }}
             className="mx-auto block rounded-md border border-border px-3 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             Show earlier messages ({from})
@@ -968,7 +1053,13 @@ export function ChatView({
                       {chat.context!.model}
                     </div>
                   )}
-                  <Markdown text={item.text} />
+                  {planTurn.has(item.id) ? (
+                    <CollapsedProse count={planCount}>
+                      <Markdown text={item.text} />
+                    </CollapsedProse>
+                  ) : (
+                    <Markdown text={item.text} />
+                  )}
                   {/## evidence report/i.test(item.text) && (
                     <EvidenceReport items={parseEvidence(item.text)} />
                   )}
@@ -994,6 +1085,22 @@ export function ChatView({
             case "tool":
               // Sub-agent calls are rendered inside their parent Task card.
               if (item.parentId && ids.has(item.parentId)) return null;
+              if (noise.skip.has(item.id)) return null;
+              if (noise.heads.has(item.id)) {
+                const run = noise.heads.get(item.id)!;
+                return (
+                  <details key={item.id} className="px-1 text-[12px] text-muted-foreground">
+                    <summary className="cursor-pointer hover:text-foreground">
+                      {run.length} tool call{run.length === 1 ? "" : "s"}
+                    </summary>
+                    <div className="mt-1 space-y-1 text-foreground">
+                      {run.map((t) => (
+                        <ToolCard key={t.id} item={t} spaceId={spaceId} kids={kids} />
+                      ))}
+                    </div>
+                  </details>
+                );
+              }
               return (
                 <ToolCard
                   key={item.id}
@@ -1060,7 +1167,7 @@ export function ChatView({
                   {item.integration && (
                     <button
                       className="ml-1 inline-flex items-center gap-1 rounded px-1.5 text-[11px] text-primary hover:bg-accent"
-                      title="Connect it on every turn of this chat"
+                      title="Keep connected in this chat"
                       onClick={() =>
                         void api.agent.pinIntegration(
                           chat.id,

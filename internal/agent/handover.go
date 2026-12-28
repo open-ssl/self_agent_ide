@@ -582,7 +582,7 @@ func (m *Manager) TrimHistory(chatID string) (TrimStats, error) {
 		return TrimStats{}, nil
 	}
 	// OpenCode keeps its own session storage: never touch a Claude CLI transcript for it.
-	if backendOf(leadModel) == backendOpenCode {
+	if backendOf(leadModel) != backendClaude {
 		return TrimStats{Skipped: true}, nil
 	}
 	path := m.sessionFile(root, sid)

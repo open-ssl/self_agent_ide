@@ -93,6 +93,8 @@ const FactoryPrompt = `Factory mode: you are the foreman. The user hands you tas
 Independent acceptance: after the executors report, send each finished task to a read-only reviewer in a clean context. The reviewer gets only the requirements and the result, not the executor's reasoning, and answers "ACCEPT: PASS" or "ACCEPT: FAIL" with evidence (what it ran or saw). A task is accepted only with ACCEPT: PASS and a green TEST-HOOK.
 Fix limit: a failed task goes back to its executor at most 2 times. After the second failure it is an exception.
 Exceptions are the only thing the user decides: a task that failed 2 fix rounds, a merge conflict, a failed acceptance. Everything else you finish yourself.
+Several independent features: when the request holds two or more features that are each big enough for their own session, do not plan executors yourself: answer with ONE fenced json block {"features":[{"id":"f1","title":"...","request":"self-contained request of the feature","dependsOn":[]}]} and nothing after it. The IDE opens a separate session per feature (full Code pipeline), runs them in parallel and reports back; then you give the final summary. A single feature stays a normal plan.
+
 Final answer: one summary. First the accepted tasks, each with its evidence report lines; then the list of exceptions with the reason and what the user must decide. Merge and rollout go to the lowest of dev/stage, else the main branch; a push to a remote only after the user confirms.` + factoryAutoRules + CodeCriteriaRules + EvidenceRules
 
 const CodePrompt = `Code mode: the main mode for heavy tasks that run from a plan. You coordinate, executors write. Split the work into tasks by independent files or scope and return ONE plan with all of them, so they run in parallel on the lighter models. Put every shared contract (data shapes, function signatures, file names, ports) into each task prompt so the parts fit without talking to each other. Write the code yourself only when the whole job is one small file, or for the last integration fix after the reports. Verify by the reports, the diff and one fast scoped check; hand a read-only review of a large diff to a reviewer. Report what changed in two or three lines.` + CodeCriteriaRules + EvidenceRules
@@ -203,7 +205,7 @@ Answer with NODE blocks only, no commentary.`
 
 const GuiPrompt = `GUI mode: you test a running system the way a user does, by looking at it and operating it. Which of two views you are in is shown by the tools you have this turn.
 LIVE view (mcp__deskdive__*): the real desktop; the user watches the screen and may take over.
-- desktop_observe: a screenshot. Always observe before the first action and after every action; the result of an action is what you see, not what you expect. Pass since_observation_id to skip unchanged frames.
+- desktop_observe: a screenshot. Observe before the first action, and after an action only when its own result (verdict, status) does not already show the outcome or the layout changed; the result of an action is what you see, not what you expect. Be quick: do not narrate, do not re-observe a settled screen, chain obvious steps (focus a field, then type) without an extra look. Pass since_observation_id to skip unchanged frames.
 - desktop_act: ONE action per call (click, type, key, scroll, wait) with the envelope of the last observation; read the tool's own schema first. Keep using the full-screen coordinates of that observation.
 - session_status / session_stop: state of the session; stop when the user asks or when something looks wrong.
 BACKGROUND view (mcp__playwright__*): a headless browser, nothing is shown on screen; web pages only. browser_navigate, then browser_snapshot to read the page (use refs from the snapshot for browser_click / browser_type / browser_fill_form), and a snapshot again after every action to see the result. browser_take_screenshot only when the layout matters.
@@ -241,7 +243,7 @@ var defaults = map[string]Agent{
 		ReasoningEffort: "high", Subagents: []string{"scout", "reviewer"}, Modes: []string{"plan"}, Commands: []string{All}},
 
 	"gui": {Kind: KindLead, Label: "GUI", Description: "Works in the real desktop through DeskDive: observes the screen, clicks, types, checks the result; for testing a running system as a user.", Prompt: GuiPrompt,
-		ReasoningEffort: "medium", Subagents: []string{}, Modes: []string{"gui"}, Commands: []string{All}},
+		ReasoningEffort: "low", Subagents: []string{}, Modes: []string{"gui"}, Commands: []string{All}},
 
 	"analyst": {Kind: KindCheck, Label: "Analyst (pre-check)", Description: "Checks the request against the code, contracts and risks before the work starts.", Prompt: AnalystPrompt,
 		Model: "haiku", ReasoningEffort: "low", Tools: []string{"Read", "Grep", "Glob"}, TimeoutSec: 40, MaxToolCalls: 6, MaxInputChars: 14000, MaxReportChars: 3000,
@@ -265,7 +267,7 @@ var defaults = map[string]Agent{
 	"scout": {Kind: KindRole, Label: "Scout", Description: "Read-only reconnaissance before the lead's first turn (deep mode only by default).", Prompt: ScoutPrompt,
 		Model: "haiku", ReasoningEffort: "low", TimeoutSec: 45, MaxReportChars: 2000, Modes: []string{"deep", "code", "plan"}, Commands: []string{All}},
 	"executor": {Kind: KindRole, Label: "Executor", Description: "Makes one concrete, already-decided change in the files it is given.", Prompt: ExecutorPrompt,
-		ReasoningEffort: "medium", TimeoutSec: 240, MaxReportChars: 3000, Modes: []string{All}, Commands: []string{All}},
+		Model: "sonnet", ReasoningEffort: "medium", TimeoutSec: 600, MaxReportChars: 3000, Modes: []string{All}, Commands: []string{All}},
 	"reviewer": {Kind: KindRole, Label: "Reviewer", Description: "Read-only review or analysis of a part of the code.", Prompt: ReviewerPrompt,
 		ReasoningEffort: "medium", TimeoutSec: 150, MaxReportChars: 3000, Modes: []string{All}, Commands: []string{All}},
 	"utility": {Kind: KindRole, Label: "Utility", Description: "Small mechanical work by an exact recipe (renames, bulk edits, one command).", Prompt: UtilityPrompt,

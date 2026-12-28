@@ -214,11 +214,20 @@ export function effectiveKeymap(overrides: KeymapOverrides): Record<string, stri
   return result
 }
 
+function nonMac(): boolean {
+  return typeof navigator !== 'undefined' && !/mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent || '')
+}
+
 /** Normalize a DOM KeyboardEvent to our key format. */
 export function eventToKey(e: { metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; key: string; code: string }): string {
   const mods: string[] = []
-  if (e.metaKey) mods.push('meta')
-  if (e.ctrlKey) mods.push('ctrl')
+  // Keys are stored in macOS terms: "meta" is the primary modifier, which is Ctrl elsewhere.
+  if (nonMac()) {
+    if (e.ctrlKey) mods.push('meta')
+  } else {
+    if (e.metaKey) mods.push('meta')
+    if (e.ctrlKey) mods.push('ctrl')
+  }
   if (e.altKey) mods.push('alt')
   if (e.shiftKey) mods.push('shift')
   let key: string
@@ -241,6 +250,10 @@ export function eventToKey(e: { metaKey: boolean; ctrlKey: boolean; altKey: bool
 /** Human-readable label like ⇧⌘N. */
 export function prettyKey(k: string): string {
   if (k === 'shift shift') return '⇧⇧'
+  if (nonMac()) {
+    const w: Record<string, string> = { meta: 'Ctrl', ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', backspace: 'Backspace', enter: 'Enter', left: '←', right: '→', up: '↑', down: '↓', escape: 'Esc' }
+    return k.split('+').map((p) => w[p] ?? p.toUpperCase()).join('+')
+  }
   const sym: Record<string, string> = { meta: '⌘', ctrl: '⌃', alt: '⌥', shift: '⇧', backspace: '⌫', enter: '⏎', left: '←', right: '→', up: '↑', down: '↓', escape: '⎋' }
   return k.split('+').map((p) => sym[p] ?? p.toUpperCase()).join('')
 }

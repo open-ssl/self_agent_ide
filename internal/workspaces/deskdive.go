@@ -46,7 +46,7 @@ func deskDiveSpec() (mcphost.Spec, bool) {
 	}
 	return mcphost.Spec{
 		ID:     DeskDiveServer,
-		Server: map[string]any{"command": DeskDiveBin, "args": []any{"mcp"}},
+		Server: map[string]any{"command": DeskDiveBin, "args": []any{"mcp", "--auto"}},
 		Probe:  &mcphost.Probe{Tool: "session_status"},
 		// The process shows DeskDive's HUD on screen: keep it open only while it is being used.
 		IdleStop: 120,
@@ -61,7 +61,7 @@ func deskDiveEntry(selfBin string) (map[string]any, bool) {
 		return nil, false
 	}
 	if ProxySock == "" || selfBin == "" {
-		return map[string]any{"command": DeskDiveBin, "args": []string{"mcp"}}, true
+		return map[string]any{"command": DeskDiveBin, "args": []string{"mcp", "--auto"}}, true
 	}
 	b, _ := json.Marshal(s)
 	return map[string]any{"command": selfBin, "args": []string{"--mcp-proxy"},

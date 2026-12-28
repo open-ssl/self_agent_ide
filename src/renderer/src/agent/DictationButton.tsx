@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { isMac } from '@/lib/platform'
 import { Loader2, Mic } from 'lucide-react'
 import { api, cn, errMsg } from '@/lib/utils'
 import { bus } from '@/lib/bus'
@@ -172,7 +173,7 @@ export function DictationButton({ spaceId, onText, cancelRef, flushRef, onIdle }
   return (
     <button
       type="button"
-      title={state === 'recording' ? 'Stop recording (⌘⇧D)' : state === 'transcribing' ? 'Transcribing…' : 'Dictate: click, or hold to talk (⌘⇧D)'}
+      title={state === 'recording' ? `Stop recording (${isMac ? '⌘⇧D' : 'Ctrl+Shift+D'})` : state === 'transcribing' ? 'Transcribing…' : `Dictate: click, or hold to talk (${isMac ? '⌘⇧D' : 'Ctrl+Shift+D'})`}
       onClick={() => {
         if (suppressClick.current) {
           suppressClick.current = false

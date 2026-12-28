@@ -7,10 +7,11 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"selfide/internal/shell"
 )
 
 // A project's stand: where the developed UI is tested through the GUI (<project>/.self_ide/stand.json).
@@ -165,7 +166,7 @@ func prepareStand(ctx context.Context, root string, s *Stand, env []string) (sto
 	case s.Deploy != "":
 		c, cancel := context.WithTimeout(ctx, standDeployTimeout)
 		defer cancel()
-		cmd := exec.CommandContext(c, "/bin/sh", "-c", s.Deploy)
+		cmd := shell.Command(c, "", nil, s.Deploy)
 		cmd.Dir, cmd.Env = root, env
 		out, e := cmd.CombinedOutput()
 		if e != nil {
@@ -173,7 +174,7 @@ func prepareStand(ctx context.Context, root string, s *Stand, env []string) (sto
 		}
 		return stop, "deployed: " + s.Deploy, nil
 	case s.Start != "":
-		cmd := exec.Command("/bin/sh", "-c", s.Start)
+		cmd := shell.Command(context.Background(), "", nil, s.Start)
 		cmd.Dir, cmd.Env = root, env
 		cmd.SysProcAttr = standProcAttr()
 		if e := cmd.Start(); e != nil {

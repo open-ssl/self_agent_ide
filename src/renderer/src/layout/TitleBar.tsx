@@ -2,7 +2,7 @@ import { askConfirm } from '@/components/PromptHost'
 import { askText } from '@/components/PromptHost'
 import { bus } from '@/lib/bus'
 import { useEffect, useState } from 'react'
-import { Bot, Check, ChevronDown, Columns2, FolderOpen, GitBranch, LayoutDashboard, Plus, Settings, X } from 'lucide-react'
+import { Bot, Check, ChevronDown, Columns2, FolderOpen, GitBranch, LayoutDashboard, MessageSquarePlus, Plus, Settings, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { RecentProject } from '@shared/types'
 import { api, cn, errMsg } from '@/lib/utils'
@@ -167,15 +167,8 @@ export function TitleBar() {
                   <div className="truncate">{s.name}</div>
                   <div className="truncate text-[11px] text-muted-foreground">{s.root.replace(/^\/Users\/[^/]+/, '~')}</div>
                 </div>
-                {running(s.root) && <span className="text-[11px] text-success">● agent</span>}
-                {s.id === activeSpaceId && (
-                  <Tip content="Current project">
-                    <span className="rounded p-0.5 text-primary hover:bg-background">
-                      <Check className="h-3.5 w-3.5" />
-                    </span>
-                  </Tip>
-                )}
-                <Tip content={zones.includes(s.id) ? 'Remove from zones' : 'Show in a new zone'}>
+                {running(s.root) && <span className="h-1.5 w-1.5 rounded-full bg-success" title="Agent running" />}
+                <Tip content={zones.includes(s.id) ? 'Remove split' : 'Open in split'}>
                   <button
                     className={cn('rounded p-0.5 hover:bg-background', zones.includes(s.id) ? 'text-primary' : 'text-muted-foreground opacity-0 group-hover:opacity-100')}
                     onClick={(e) => (e.stopPropagation(), toggleZone(s.id))}
@@ -206,7 +199,7 @@ export function TitleBar() {
       >
         {active ? <Badge name={active.name} /> : <FolderOpen className="h-4 w-4" />}
         <span className="max-w-[260px] truncate">{active?.name ?? 'Open Project'}</span>
-        {anyOtherRunning && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" title="An agent is running in another project" />}
+        {anyOtherRunning && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" title="Agent running elsewhere" />}
         <ChevronDown className="h-3.5 w-3.5 opacity-60" />
       </button>
 
@@ -215,7 +208,7 @@ export function TitleBar() {
       )}
 
       <div className="flex-1" />
-      <Tip content={view === 'agents' ? 'Back to IDE (⌘4)' : 'Agents hub — all conversations across projects (⌘4)'}>
+      <Tip content={view === 'agents' ? 'Back to IDE (⌘4)' : 'All agents (⌘4)'}>
         <button
           className={cn(
             'no-drag mr-1 flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium transition-colors',
@@ -233,8 +226,33 @@ export function TitleBar() {
           )}
         </button>
       </Tip>
-      <Tip content="Agents dashboard (⌘5)">
-        <Button variant="ghost" size="icon" className="no-drag" aria-label="Agents dashboard" onClick={() => void runAction('agentsDashboard')}>
+      {active && (
+        <Tip content="New chat">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="no-drag"
+            aria-label="New chat"
+            onClick={async () => {
+              const st = useApp.getState()
+              try {
+                const c = await api.agent.newChat(active.root)
+                useApp.setState((x) => ({ chats: { ...x.chats, [c.id]: c } }))
+                await st.loadChats(active.root)
+                st.updateSpace(active.id, { activeChatId: c.id, draftChat: false, showAgent: true })
+                if (st.view === 'agents') st.setHub({ chatId: c.id })
+                st.setHubDashboard(false)
+              } catch (e) {
+                st.toast(errMsg(e), 'error')
+              }
+            }}
+          >
+            <MessageSquarePlus />
+          </Button>
+        </Tip>
+      )}
+      <Tip content="Dashboard (⌘5)">
+        <Button variant="ghost" size="icon" className="no-drag" aria-label="Dashboard" onClick={() => void runAction('agentsDashboard')}>
           <LayoutDashboard />
         </Button>
       </Tip>
@@ -264,7 +282,6 @@ export function TitleBar() {
               placeholder="Find a project by name"
               className="mx-1 mb-1 mt-1 h-8 w-[calc(100%-8px)] rounded-md border border-border bg-background px-2 text-[13px] outline-none placeholder:text-muted-foreground focus:border-primary"
             />
-            <div className="px-2 pb-1 pt-1 text-[11px] text-muted-foreground/70">Click a project to switch · ⌃⌘←/→</div>
             {openShown.length > 0 && <div className="px-2 pb-1 pt-1.5 text-[11px] font-semibold text-muted-foreground">Open projects</div>}
             {openGroups.map(({ workspace, items }) => (
               <div key={workspace?.id ?? '_rest'}>

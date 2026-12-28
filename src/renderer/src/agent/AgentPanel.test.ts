@@ -153,7 +153,7 @@ it('selects and shows a newly created chat after clicking New Chat while history
       root.render(React.createElement(Wrapper))
     })
 
-    const button = container.querySelector<HTMLButtonElement>('button[title="New Chat"]')
+    const button = container.querySelector<HTMLButtonElement>('button[title="New chat"]')
     expect(button).not.toBeNull()
 
     await act(async () => {

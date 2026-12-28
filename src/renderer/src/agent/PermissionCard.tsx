@@ -42,8 +42,8 @@ export function PermissionCard({ chatId, itemId, ask }: { chatId: string; itemId
     <div className="rounded-lg border border-warning/50 bg-warning/5 p-3 text-[12px]">
       <div className="mb-2 flex items-center gap-2 text-[13px] font-medium">
         <ShieldQuestion className="h-4 w-4 text-warning" />
-        Allow in the “{ask.modeLabel || ask.modeId}” mode?
-        {ask.live && pending && <span className="ml-2 text-[11px] font-normal text-warning">The agent is paused until you answer</span>}
+        Allow in “{ask.modeLabel || ask.modeId}”?
+        {ask.live && pending && <span className="ml-2 text-[11px] font-normal text-warning">Paused until you answer</span>}
       </div>
       <div className="space-y-2">
         {ask.rules.map((r, i) => (
@@ -64,11 +64,11 @@ export function PermissionCard({ chatId, itemId, ask }: { chatId: string; itemId
       </div>
       {pending ? (
         <div className="mt-2 flex flex-wrap gap-1.5">
-          <Button size="sm" disabled={busy} onClick={() => void answer('always')}>Yes, always</Button>
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => void answer('global')}>Yes, in all modes</Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer('once')}>Yes, only this time</Button>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void answer('no')}>No</Button>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void answer('never')}>No, don&apos;t ask again</Button>
+          <Button size="sm" disabled={busy} onClick={() => void answer('always')}>Always allow</Button>
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => void answer('global')}>Allow everywhere</Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer('once')}>Allow once</Button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void answer('no')}>Deny</Button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void answer('never')}>Never allow</Button>
         </div>
       ) : (
         <div className="mt-2 text-[11px] text-muted-foreground">{(ask.live ? DONE_LIVE[ask.status as keyof typeof DONE] : undefined) ?? DONE[ask.status as keyof typeof DONE]}</div>
